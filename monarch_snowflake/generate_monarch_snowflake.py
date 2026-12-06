@@ -83,10 +83,11 @@ RING_GAP = P2_R_IN - P1_R_OUT                # 5.18 mm radial air gap
 
 # Coaxial fishing-line bore & point-to-point pivot cone parameters (runs along Y-axis at x=0, z=0.825 mm)
 PRINT_GAP = 0.50            # Exact print-in-place gap between opposing cone tips (mm)
-BORE_W = 0.80               # Throat width in X (0.41 mm radial cheek at r=0.81 mm cone apex)
+BORE_W = 0.76               # Octagonal throat width in X (0.43 mm side cheek at r=0.81 mm cone apex)
 BORE_Z0 = 0.45              # 3 solid floor layers beneath bore
 BORE_Z1 = 1.20              # 5 open bore layers (0.75 mm tall), 3 solid roof layers above
 BORE_Z_CTR = 0.5 * (BORE_Z0 + BORE_Z1)  # 0.825 mm (= H_HUB / 2)
+BORE_OCT_DIAG = 0.54        # 45° corner chamfer bound (|x|+|dz|<=0.54): Ø 0.75 mm inscribed circle, 0.33 mm roof bridge, >= 0.40 mm tip corner wall
 BORE_FLARE_W = 1.30         # Entry/exit X-chamfer width at flat open-window mouths (±0.65 mm)
 BORE_FLARE_LEN = 0.60       # Lead-in chamfer length along Y at open-window mouths
 BASE_HUB_HALF_W = 1.74      # Base 2D hub half-width before XY_SCALE
@@ -268,12 +269,26 @@ def make_chamfer_prism(y_mouth, inward_sign):
 
 def subtract_axis_bores(solid, open_mouth_flares):
     """
-    Subtract coaxial Y-axis tunnel (BORE_W x 0.75 mm) plus horizontal X-flare chamfers
-    ONLY at flat open-window mouths (y_mouth, inward_sign) — never at pivot cone tips.
+    Subtract coaxial Y-axis octagonal tunnel (0.76 x 0.75 mm, 45° corner chamfers -> Ø 0.75 mm
+    inscribed circle, 0.33 mm roof bridge, >= 0.40 mm cone-tip corner wall) plus horizontal X-flare
+    chamfers ONLY at flat open-window mouths (y_mouth, inward_sign) — never at pivot cone tips.
     """
     y_span = OUTER_RADIUS * 2.3
-    tunnel = m3d.Manifold.cube([BORE_W, y_span, BORE_Z1 - BORE_Z0], center=True).translate(
-        [0.0, 0.0, (BORE_Z0 + BORE_Z1) / 2.0]
+    hw = BORE_W / 2.0
+    hh = (BORE_Z1 - BORE_Z0) / 2.0
+    cx = BORE_OCT_DIAG - hh
+    cz = BORE_OCT_DIAG - hw
+    oct_cs = m3d.CrossSection([[
+        (cx, -hh), (hw, -cz),
+        (hw,  cz), (cx,  hh),
+        (-cx,  hh), (-hw,  cz),
+        (-hw, -cz), (-cx, -hh),
+    ]])
+    tunnel = (
+        m3d.Manifold.extrude(oct_cs, y_span)
+        .translate([0.0, 0.0, -y_span / 2.0])
+        .rotate([90.0, 0.0, 0.0])
+        .translate([0.0, 0.0, BORE_Z_CTR])
     )
     cutters = [tunnel]
     for y_mouth, inward_sign in open_mouth_flares:
@@ -449,7 +464,7 @@ def build_piece_1():
 
     poly_06 = egg_full
     poly_12 = unary_union([rim, leaf_frame, egg_12])
-    poly_16 = egg_16
+    poly_16 = unary_union([rim, egg_16])
     poly_20 = unary_union([hub_top, hub_bot, egg_20])
 
     corridor_top = Polygon([(-0.92, 6.08), (0.92, 6.08), (0.92, 14.0), (-0.92, 14.0)])
@@ -676,35 +691,35 @@ def build_caterpillar_motif_right(center_angle_deg):
     stripes_12 = unary_union([black_all] + yellow_bars).intersection(body_poly)
 
     # ADORABLE BIG SWEEPING TWIN FRONT FEELERS (free-standing, clear of neighboring chrysalises/rims)
-    f_tip1 = polar_to_xy(20.4, 32.8)
+    f_tip1 = polar_to_xy(19.2, 32.5)
     f_feeler1 = unary_union([
         tapered_stroke(
             cubic_bezier(
                 polar_to_xy(12.0, 29.5),
-                polar_to_xy(15.2, 33.4),
-                polar_to_xy(18.6, 34.4),
+                polar_to_xy(14.8, 32.9),
+                polar_to_xy(17.6, 33.7),
                 f_tip1,
                 18,
             ),
-            w_start=0.84,
-            w_end=0.58,
+            w_start=0.92,
+            w_end=0.72,
         ),
-        Point(f_tip1).buffer(0.32, quad_segs=10),
+        Point(f_tip1).buffer(0.36, quad_segs=10),
     ])
-    f_tip2 = polar_to_xy(19.9, 28.6)
+    f_tip2 = polar_to_xy(18.8, 28.6)
     f_feeler2 = unary_union([
         tapered_stroke(
             cubic_bezier(
                 polar_to_xy(12.2, 28.1),
-                polar_to_xy(15.6, 30.6),
-                polar_to_xy(18.6, 30.3),
+                polar_to_xy(15.2, 30.3),
+                polar_to_xy(17.7, 30.0),
                 f_tip2,
                 18,
             ),
-            w_start=0.80,
-            w_end=0.56,
+            w_start=0.88,
+            w_end=0.70,
         ),
-        Point(f_tip2).buffer(0.30, quad_segs=10),
+        Point(f_tip2).buffer(0.35, quad_segs=10),
     ])
 
     # CUTE SMALL PERKY TWIN REAR FEELERS (~half front length, cleanly separated)
@@ -717,8 +732,8 @@ def build_caterpillar_motif_right(center_angle_deg):
             r_tip1,
             14,
         ),
-        w_start=0.72,
-        w_end=0.54,
+        w_start=0.80,
+        w_end=0.66,
     )
     r_tip2 = polar_to_xy(-15.4, 27.9)
     r_feeler2 = tapered_stroke(
@@ -729,8 +744,8 @@ def build_caterpillar_motif_right(center_angle_deg):
             r_tip2,
             14,
         ),
-        w_start=0.70,
-        w_end=0.52,
+        w_start=0.78,
+        w_end=0.64,
     )
 
     # Graceful arched nibbled milkweed leaf-stem perch beneath caterpillar + tiny true legs & prolegs!
@@ -830,7 +845,7 @@ def build_piece_2():
 
     p06_list = []
     p12_list = [inner_rim, outer_rim]
-    p16_list = []
+    p16_list = [inner_rim, outer_rim]
     p20_list = [hub_out_top, hub_out_bot, hub_in_top, hub_in_bot]
 
     chrys = build_chrysalis_motif()
@@ -974,9 +989,9 @@ def build_single_monarch_butterfly():
     )
 
     # Graceful open club-tipped Monarch antennae sweeping upward & outward (pure open air between)
-    ant_pts = cubic_bezier((0.92, 60.15), (2.05, 62.10), (3.45, 64.15), (4.85, 65.50), 22)
-    ant_shaft = tapered_stroke(ant_pts, w_start=0.86, w_end=0.72)
-    ant_club = Point(4.92, 65.58).buffer(0.66, quad_segs=14)
+    ant_pts = cubic_bezier((1.02, 60.05), (2.00, 61.75), (3.15, 63.40), (4.15, 64.45), 22)
+    ant_shaft = tapered_stroke(ant_pts, w_start=1.06, w_end=0.88)
+    ant_club = Point(4.22, 64.52).buffer(0.64, quad_segs=14)
     antennae_12 = mirror_x(unary_union([ant_shaft, ant_club]))
 
     p06 = wings_06
@@ -993,7 +1008,7 @@ def build_inter_butterfly_dendrite():
     double-layered frost lotus buds & fern barbs!
     """
     # Tapered central frost stem (R=43.8 to R=64.4)
-    spear = tapered_stroke([(0.0, 43.8), (0.0, 56.5), (0.0, 64.4)], w_start=1.38, w_end=0.78)
+    spear = tapered_stroke([(0.0, 43.8), (0.0, 56.5), (0.0, 64.4)], w_start=1.38, w_end=0.94)
 
     # Double-layered snowflake lotus-star bud (R=59.2 -> 64.8)
     bud_outer = curve_stroke(
@@ -1009,29 +1024,29 @@ def build_inter_butterfly_dendrite():
         cubic_bezier((0.0, 53.5), (2.10, 54.4), (2.05, 55.8), (0.0, 56.9), 14),
         width=0.76,
     )
-    # Delicate paired frost-fern barbs branching gracefully at R=50.8 and R=57.5
-    fern_lo = curve_stroke(cubic_bezier((0.0, 50.8), (1.70, 51.4), (2.85, 52.3), (3.55, 53.3), 12), width=0.72)
-    fern_hi = curve_stroke(cubic_bezier((0.0, 57.5), (1.75, 58.1), (2.85, 58.9), (3.45, 59.8), 12), width=0.72)
+    # Paired frost-fern barbs branching gracefully at R=50.8 and R=57.5
+    fern_lo = curve_stroke(cubic_bezier((0.0, 50.8), (1.55, 51.4), (2.55, 52.2), (3.15, 53.0), 12), width=0.86)
+    fern_hi = curve_stroke(cubic_bezier((0.0, 57.5), (1.55, 58.1), (2.50, 58.8), (3.05, 59.5), 12), width=0.86)
 
-    # Flowing S-curved Wing-Lock Tendril bridging smoothly into adjacent butterfly tornus margin
+    # Flowing S-curved Wing-Lock Tendril bridging deeply into adjacent butterfly tornus margin
     wing_bridge = curve_stroke(
-        cubic_bezier((0.0, 47.4), (5.8, 48.2), (9.8, 51.8), (14.6, 53.0), 20),
-        width=0.98,
+        cubic_bezier((0.0, 47.4), (5.8, 48.2), (10.4, 51.8), (15.4, 53.3), 20),
+        width=1.12,
     )
     # Secondary graceful lower frost tendril curl
     lower_curl = curve_stroke(
         cubic_bezier((3.00, 48.0), (4.60, 48.8), (5.10, 50.4), (4.10, 51.1), 12),
-        width=0.72,
+        width=0.84,
     )
 
     # Upper Art Nouveau curling frost C-scrolls framing the space between adjacent butterflies
     upper_scroll = curve_stroke(
-        cubic_bezier((0.0, 55.2), (3.4, 56.4), (6.4, 58.2), (5.6, 60.4), 18),
-        width=0.82,
+        cubic_bezier((0.0, 55.2), (2.8, 56.2), (5.0, 57.8), (4.4, 59.6), 18),
+        width=0.98,
     )
     scroll_curl = curve_stroke(
-        cubic_bezier((5.6, 60.4), (5.0, 61.4), (3.9, 60.9), (4.2, 59.8), 12),
-        width=0.72,
+        cubic_bezier((4.4, 59.6), (3.8, 60.5), (2.8, 60.0), (3.1, 59.0), 12),
+        width=0.86,
     )
 
     dendrite = mirror_x(
@@ -1053,7 +1068,7 @@ def build_piece_3():
 
     p06_list = []
     p12_list = [inner_rim]
-    p16_list = []
+    p16_list = [inner_rim]
     p20_list = []
 
     for ang in (30.0, 90.0, 150.0, 210.0, 270.0, 330.0):
@@ -1154,13 +1169,16 @@ def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
     print(f"  Center of mass X: {com_x:+.5f} mm (target |COM_x| < 0.02 mm)")
     assert abs(com_x) < 0.02, f"{name}: asymmetric COM_x = {com_x}"
 
-    # 1. Bore openness check across full fishing-line cylinder
+    # 1. Bore openness check across full Ø 0.60 mm fishing-line cylinder
     ys_all = np.linspace(-OUTER_RADIUS, OUTER_RADIUS, 1001)
+    bore_offsets = [(0.0, 0.0)] + [
+        (0.30 * math.cos(a), 0.30 * math.sin(a))
+        for a in np.linspace(0.0, 2.0 * math.pi, 8, endpoint=False)
+    ]
     test_pts = np.array([
-        (x, y, z)
+        (dx, y, BORE_Z_CTR + dz)
         for y in ys_all
-        for x in (-0.32, 0.0, 0.32)
-        for z in (BORE_Z0 + 0.10, BORE_Z_CTR, BORE_Z1 - 0.10)
+        for dx, dz in bore_offsets
     ])
     inside = mesh.contains(test_pts)
     if np.any(inside):
@@ -1181,7 +1199,7 @@ def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
             wall_pts.append((+1.12, y, BORE_Z_CTR))               # right inner wall
             wall_pts.append((-1.60, y, BORE_Z_CTR))               # outer cheek
             wall_pts.append((+1.60, y, BORE_Z_CTR))
-    # Also verify point-to-point cone collar 0.15 mm behind each tip is solid around the 0.80 mm bore
+    # Also verify point-to-point cone collar 0.15 mm behind each tip is solid around the octagonal bore (incl. 45° corners)
     for y_tip, d_sign in pivot_tips:
         y_col = y_tip - d_sign * 0.15
         wall_pts.extend([
@@ -1189,6 +1207,10 @@ def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
             (+0.64, y_col, BORE_Z_CTR),
             (0.0, y_col, BORE_Z0 / 2.0),
             (0.0, y_col, (BORE_Z1 + H_HUB) / 2.0),
+            (-0.44, y_col, BORE_Z_CTR - 0.44),
+            (+0.44, y_col, BORE_Z_CTR - 0.44),
+            (-0.44, y_col, BORE_Z_CTR + 0.44),
+            (+0.44, y_col, BORE_Z_CTR + 0.44),
         ])
     wall_pts = np.array(wall_pts)
     solid_hit = mesh.contains(wall_pts)
@@ -1400,7 +1422,7 @@ def render_heightmap_and_bores(t1, t2, t3):
     legend_items = [
         Patch(facecolor="#bae6fd", edgecolor="#0f172a", label=f"{H_TRANS:.2f} mm ({round(H_TRANS / LAYER_H)} layers): Translucent egg flutes, stripes & wing dots"),
         Patch(facecolor="#38bdf8", edgecolor="#0f172a", label=f"{H_MAIN:.2f} mm ({round(H_MAIN / LAYER_H)} layers): Gossamer lacy Monarch wings & botanical scrolls"),
-        Patch(facecolor="#f59e0b", edgecolor="#0f172a", label=f"{H_ACCENT:.2f} mm ({round(H_ACCENT / LAYER_H)} layers): Caterpillar 3rd-tone stripes, chrysalis gold dots & bevels"),
+        Patch(facecolor="#f59e0b", edgecolor="#0f172a", label=f"{H_ACCENT:.2f} mm ({round(H_ACCENT / LAYER_H)} layers): Reinforced rings, caterpillar bold stripes & chrysalis gold dots"),
         Patch(facecolor="#1e3a8a", edgecolor="#0f172a", label=f"{H_HUB:.2f} mm ({round(H_HUB / LAYER_H)} layers): Point-to-point pivot cones, bore hubs & bodies"),
     ]
     ax.legend(handles=legend_items, loc="upper left", fontsize=7.8, frameon=True, facecolor="#ffffff", edgecolor="#cbd5e1")
