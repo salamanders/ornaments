@@ -1007,8 +1007,13 @@ def build_inter_butterfly_dendrite():
     Locks adjacent gossamer-wing butterflies together with S-curved tendrils and delicate
     double-layered frost lotus buds & fern barbs!
     """
-    # Tapered central frost stem (R=43.8 to R=64.4)
-    spear = tapered_stroke([(0.0, 43.8), (0.0, 56.5), (0.0, 64.4)], w_start=1.38, w_end=0.94)
+    # Tapered central frost stem (R=43.6 to R=64.4) with a subtle concave botanical root flare at the rim
+    spear = tapered_stroke([(0.0, 43.6), (0.0, 56.5), (0.0, 64.4)], w_start=1.68, w_end=0.94)
+    stem_root = Polygon(
+        [(0.0, 43.5), (1.32, 43.5)]
+        + cubic_bezier((1.32, 43.5), (1.02, 44.4), (0.86, 45.6), (0.82, 47.4), 14)
+        + [(0.0, 47.4)]
+    )
 
     # Double-layered snowflake lotus-star bud (R=59.2 -> 64.8)
     bud_outer = curve_stroke(
@@ -1051,7 +1056,7 @@ def build_inter_butterfly_dendrite():
 
     dendrite = mirror_x(
         unary_union([
-            spear, bud_outer, bud_inner, calyx,
+            spear, stem_root, bud_outer, bud_inner, calyx,
             fern_lo, fern_hi, wing_bridge, lower_curl,
             upper_scroll, scroll_curl,
         ])
