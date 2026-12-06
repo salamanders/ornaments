@@ -1,0 +1,8 @@
+numpy
+shapely>=2.0
+manifold3d
+trimesh
+matplotlib
+scipy
+rtree
+Pillow
