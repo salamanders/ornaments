@@ -6,11 +6,11 @@ Parametric 3D-printable ornaments & procedural CAD projects.
 
 ![Monarch Butterfly Lifecycle Kinetic Snowflake](monarch_snowflake/renders/preview_suncatcher.png)
 
-A 3-piece concentric flat FDM snowflake (`Ø 138 mm`, `0.20 mm` layer height, `0.40 mm` nozzle, white PLA, zero supports) designed to hang on a single taut vertical fishing line so all three lifecycle rings spin independently on **Point-to-Point Coaxial `45°` Pivot Cones** (one bottom knot, minimal axial friction, zero internal knots):
+A 3-piece concentric flat FDM snowflake (`~197 × 196 mm`, sized natively for a Prusa MK3S+ build plate; `1.65 mm` max thickness with `0.30 / 0.90 / 1.20 / 1.65 mm` backlit relief tiers, `0.15 mm` layer height & `0.15 mm` first layer, `0.40 mm` nozzle, white PLA, zero supports) designed to hang on a single taut vertical fishing line so all three lifecycle rings spin independently on **Point-to-Point Coaxial `45°` Pivot Cones** (one bottom knot, minimal axial friction, zero internal knots):
 
-1. **Center Medallion (`Ø 34 mm`)** — Stage 1: Cross-ribbed faceted Monarch egg on a veined *Asclepias* milkweed leaf.
-2. **Middle Ring (`Ø 41–77 mm`)** — Stages 2 & 3: 6 **3-tone** striped caterpillars with sweeping twin front & small rear feelers on arched nibbled milkweed leaves, plus 4 wing-veined chrysalises with raised golden beads.
-3. **Outer Snowflake (`Ø 84–138 mm`)** — Stage 4: 6 gossamer-lacy *Danaus plexippus* Monarch butterflies traced from a real butterfly wing (`traced_monarch_wing.json`), open club-tipped antennae, and frost-scroll dendrites.
+1. **Center Medallion (`Ø 50 mm`)** — Stage 1: Cross-ribbed faceted Monarch egg on a veined *Asclepias* milkweed leaf.
+2. **Middle Ring (`Ø 61–114 mm`)** — Stages 2 & 3: 6 **3-tone** striped caterpillars with sweeping twin front & small rear feelers on arched nibbled milkweed leaves, plus 4 wing-veined chrysalises with raised golden beads.
+3. **Outer Snowflake (`Ø 124–197 mm`)** — Stage 4: 6 gossamer-lacy *Danaus plexippus* Monarch butterflies traced from a real butterfly wing (`traced_monarch_wing.json`), open club-tipped antennae, and frost-scroll dendrites.
 
 ### Ready-to-Slice STL Files
 - [Full Build Plate (`monarch_snowflake_full_plate.stl`)](monarch_snowflake/stl/monarch_snowflake_full_plate.stl) — All 3 concentric pieces nested flat on `Z = 0` with `0.50 mm` print-in-place pivot clearances

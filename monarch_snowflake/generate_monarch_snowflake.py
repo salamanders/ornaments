@@ -3,16 +3,16 @@
 Parametric CAD generator for the Kinetic "Lifecycle of a Monarch Butterfly" Snowflake (Round 2: Real-Wing & Botanical Artistry).
 
 Generates a 3-piece concentric white-PLA FDM ornament designed to print 100% flat on Z=0
-with zero supports on a 0.4 mm nozzle / 0.20 mm layer height printer, then spin independently
-on a single vertical monofilament fishing line threaded along the Y-axis (x=0, z=1.00 mm).
+with zero supports on a Prusa MK3S+ (0.4 mm nozzle / 0.15 mm layer height, ~197 x 196 mm span),
+then spin independently on a single vertical monofilament fishing line threaded along the Y-axis (x=0, z=0.825 mm).
 
 Key Round-2 Upgrades:
   - Piece 3 Monarch Butterfly wings are traced directly from a real Danaus plexippus wing reference
-    (traced_monarch_wing.json) with >= 1.02 mm printable veins and 0.60 mm backlit marginal ovals,
+    (traced_monarch_wing.json) with >= 1.51 mm printable veins and 0.30 mm backlit marginal ovals,
     paired with Art Nouveau frost-scroll dendrites and star-lily crown finials.
   - Piece 2 Caterpillars crawl along an arched botanical milkweed stem with curved crescent body
     stripes and sinuous S-curved filaments; Chrysalises feature curved wing-fold tracery and
-    1.60 mm golden crown beads.
+    1.20 mm golden crown beads.
   - Piece 1 features a sculpted vertically-fluted Monarch egg nestled in a lush S-veined milkweed leaf.
 
 Outputs:
@@ -49,35 +49,49 @@ import trimesh
 # ==============================================================================
 # PARAMETRIC DESIGN CONSTANTS (All dimensions in millimeters)
 # ==============================================================================
-OUTER_RADIUS = 70.0         # 140.0 mm overall diameter
-LAYER_H = 0.20              # Target FDM layer height
+XY_SCALE = 1.48             # Scales ~133 mm base motif cleanly to ~197 x 196 mm for a Prusa MK3S+ bed (250 x 210 mm)
+OUTER_RADIUS = 70.0 * XY_SCALE  # 103.6 mm nominal outer radius (~197 mm actual span)
+LAYER_H = 0.15              # Target FDM layer height (Prusa MK3S+ 0.15mm QUALITY, 0.15 mm first layer)
 
 # Discrete layer-aligned relief tiers (all flat bottomed on Z=0)
-H_TRANS = 0.60              # 3 layers: translucent backlit membrane / flutes / spots
-H_MAIN = 1.20               # 6 layers: main snowflake, real wings & motif filigree
-H_ACCENT = 1.60             # 8 layers: chrysalis gold dots, egg shoulder & thorax bevel
-H_HUB = 2.00                # 10 layers: bore hubs & matching sculpted bodies
+H_TRANS = 0.30              # 2 layers: ultra-translucent backlit membrane / flutes / spots
+H_MAIN = 0.90               # 6 layers: main snowflake, real wings & motif filigree (stiff across ~197 mm span)
+H_ACCENT = 1.20             # 8 layers: chrysalis gold dots, egg shoulder & thorax bevel
+H_HUB = 1.65                # 11 layers: bore hubs & matching sculpted bodies
 Z_OVERLAP = 0.02            # Vertical overlap before boolean union
 
-# Concentric ring radii (3.5 mm radial air gaps for generous 360-deg spin clearance)
-RING_GAP = 3.5
-P1_R_IN = 15.0              # Piece 1 outer rim inner radius
-P1_R_OUT = 17.0             # Piece 1 outer radius (34.0 mm dia)
-P2_R_IN = 20.5              # Piece 2 inner radius (3.5 mm gap from P1)
-P2_R_IN_WALL = 22.4         # Piece 2 inner rim outer radius
-P2_R_OUT_WALL = 36.6        # Piece 2 outer rim inner radius
-P2_R_OUT = 38.5             # Piece 2 outer radius (77.0 mm dia)
-P3_R_IN = 42.0              # Piece 3 inner radius (3.5 mm gap from P2)
-P3_R_IN_WALL = 44.0         # Piece 3 inner rim outer radius (84.0-140.0 mm outer piece)
+# Base concentric ring radii (in unscaled 2D motif space, scaled by XY_SCALE before 3D extrusion)
+BASE_P1_R_IN = 15.0
+BASE_P1_R_OUT = 17.0
+BASE_P2_R_IN = 20.5
+BASE_P2_R_IN_WALL = 22.4
+BASE_P2_R_OUT_WALL = 36.6
+BASE_P2_R_OUT = 38.5
+BASE_P3_R_IN = 42.0
+BASE_P3_R_IN_WALL = 44.0
 
-# Coaxial fishing-line bore & point-to-point pivot cone parameters (runs along Y-axis at x=0, z=1.00 mm)
-BORE_W = 0.96               # Throat width in X (0.41 mm radial cheek at r=0.89 mm cone apex)
-BORE_Z0 = 0.60              # 3 solid floor layers beneath bore
-BORE_Z1 = 1.40              # 4 open bore layers (0.80 mm tall), 3 solid roof layers above
-BORE_FLARE_W = 1.40         # Entry/exit X-chamfer width at flat open-window mouths (±0.70 mm)
-BORE_FLARE_LEN = 0.50       # Lead-in chamfer length along Y at open-window mouths
-HUB_HALF_W = 1.74           # 3.48 mm hub width -> >= 1.04 mm wall at flare, 1.26 mm in throat
-POINT_PROTRUSION = 1.50     # Each opposing cone extends 1.50 mm across the 3.50 mm gap (0.50 mm print gap)
+# Final scaled concentric ring radii (mm on build plate)
+P1_R_IN = BASE_P1_R_IN * XY_SCALE
+P1_R_OUT = BASE_P1_R_OUT * XY_SCALE          # 25.16 mm (Ø 50.3 mm)
+P2_R_IN = BASE_P2_R_IN * XY_SCALE            # 30.34 mm (Ø 60.7 mm)
+P2_R_IN_WALL = BASE_P2_R_IN_WALL * XY_SCALE
+P2_R_OUT_WALL = BASE_P2_R_OUT_WALL * XY_SCALE
+P2_R_OUT = BASE_P2_R_OUT * XY_SCALE          # 56.98 mm (Ø 114.0 mm)
+P3_R_IN = BASE_P3_R_IN * XY_SCALE            # 62.16 mm (Ø 124.3 mm)
+P3_R_IN_WALL = BASE_P3_R_IN_WALL * XY_SCALE
+RING_GAP = P2_R_IN - P1_R_OUT                # 5.18 mm radial air gap
+
+# Coaxial fishing-line bore & point-to-point pivot cone parameters (runs along Y-axis at x=0, z=0.825 mm)
+PRINT_GAP = 0.50            # Exact print-in-place gap between opposing cone tips (mm)
+BORE_W = 0.80               # Throat width in X (0.41 mm radial cheek at r=0.81 mm cone apex)
+BORE_Z0 = 0.45              # 3 solid floor layers beneath bore
+BORE_Z1 = 1.20              # 5 open bore layers (0.75 mm tall), 3 solid roof layers above
+BORE_Z_CTR = 0.5 * (BORE_Z0 + BORE_Z1)  # 0.825 mm (= H_HUB / 2)
+BORE_FLARE_W = 1.30         # Entry/exit X-chamfer width at flat open-window mouths (±0.65 mm)
+BORE_FLARE_LEN = 0.60       # Lead-in chamfer length along Y at open-window mouths
+BASE_HUB_HALF_W = 1.74      # Base 2D hub half-width before XY_SCALE
+HUB_HALF_W = BASE_HUB_HALF_W * XY_SCALE  # 2.5752 mm final hub half-width (5.15 mm wide)
+POINT_PROTRUSION = 0.5 * (RING_GAP - PRINT_GAP)  # 2.34 mm per cone across 5.18 mm gap -> exact 0.50 mm print gap
 
 BASE_DIR = Path(__file__).resolve().parent
 STL_DIR = BASE_DIR / "stl"
@@ -133,6 +147,13 @@ def mirror_x(geom):
     """Mirror a Shapely geometry across the Y-axis (x -> -x) and union."""
     mir = affinity.scale(geom, xfact=-1.0, yfact=1.0, origin=(0.0, 0.0))
     return unary_union([geom, mir]).buffer(0)
+
+
+def scale_xy(geom):
+    """Scale a 2D Shapely geometry from base motif coordinates to build-plate mm."""
+    if geom is None or geom.is_empty:
+        return Polygon()
+    return affinity.scale(geom, xfact=XY_SCALE, yfact=XY_SCALE, origin=(0.0, 0.0))
 
 
 def annulus(r_in, r_out, n=180):
@@ -247,7 +268,7 @@ def make_chamfer_prism(y_mouth, inward_sign):
 
 def subtract_axis_bores(solid, open_mouth_flares):
     """
-    Subtract coaxial Y-axis tunnel (BORE_W x 0.80 mm) plus horizontal X-flare chamfers
+    Subtract coaxial Y-axis tunnel (BORE_W x 0.75 mm) plus horizontal X-flare chamfers
     ONLY at flat open-window mouths (y_mouth, inward_sign) — never at pivot cone tips.
     """
     y_span = OUTER_RADIUS * 2.3
@@ -263,26 +284,31 @@ def subtract_axis_bores(solid, open_mouth_flares):
 
 def make_point_cone(y_rim, dir_sign):
     """
-    Build an axisymmetric 3D convex point-to-point pivot cone protruding 1.50 mm from y_rim
-    in direction dir_sign (+1 = +Y, -1 = -Y), centered on (x=0, z=1.00 mm) and clipped to Z in [0, 2.00].
-    - 45° self-supporting tapered cone from r=1.74 to r=0.98, crowned to r=0.89 mm (Ø 1.78 mm) at h=1.50.
-    - Bed footprint (Z=0, r=1.00) stops at h=1.36 mm (0.14 mm recessed behind apex) so elephant's foot never drags.
-    - Two opposing cones across a 3.50 mm ring gap leave a crisp 0.50 mm print-in-place gap and kiss apex-to-apex
+    Build an axisymmetric 3D convex point-to-point pivot cone protruding POINT_PROTRUSION mm from y_rim
+    in direction dir_sign (+1 = +Y, -1 = -Y), centered on (x=0, z=0.825 mm) and clipped to Z in [0, 1.65].
+    - 45° self-supporting tapered cone from r=HUB_HALF_W to r=0.83, crowned to r=0.81 mm (Ø 1.62 mm) at h=POINT_PROTRUSION.
+    - Bed footprint (Z=0, r=0.825) stops ~0.10 mm behind apex so elephant's foot never drags.
+    - Two opposing cones across the 5.18 mm ring gap leave a crisp 0.50 mm print-in-place gap and kiss apex-to-apex
       with zero wedging or binding.
     """
+    r_shoulder = 0.83
+    h_shoulder = POINT_PROTRUSION - 0.13   # 2.21 mm
+    h_taper_start = h_shoulder - (HUB_HALF_W - r_shoulder)  # ~0.465 mm -> exact 45° slope
     cs = m3d.CrossSection([[
-        (0.0, -0.55),
-        (HUB_HALF_W, -0.55),
-        (HUB_HALF_W, 0.62),
-        (0.98, 1.38),
-        (0.94, 1.45),
-        (0.89, POINT_PROTRUSION),
+        (0.0, -0.75),
+        (HUB_HALF_W, -0.75),
+        (HUB_HALF_W, h_taper_start),
+        (r_shoulder, h_shoulder),
+        (0.82, POINT_PROTRUSION - 0.065),
+        (0.81, POINT_PROTRUSION),
         (0.0, POINT_PROTRUSION),
     ]])
     rev = m3d.Manifold.revolve(cs, circular_segments=64)
     rot_x = -90.0 if dir_sign > 0 else 90.0
-    positioned = rev.rotate([rot_x, 0.0, 0.0]).translate([0.0, y_rim, 1.00])
-    bed_clip = m3d.Manifold.cube([10.0, 10.0, H_HUB], center=True).translate([0.0, y_rim + dir_sign * 0.5, 1.00])
+    positioned = rev.rotate([rot_x, 0.0, 0.0]).translate([0.0, y_rim, BORE_Z_CTR])
+    bed_clip = m3d.Manifold.cube([12.0, 12.0, H_HUB], center=True).translate(
+        [0.0, y_rim + dir_sign * 0.5 * POINT_PROTRUSION, BORE_Z_CTR]
+    )
     return positioned ^ bed_clip
 
 
@@ -329,11 +355,11 @@ def rounded_bar_y(y_lo, y_hi, half_w, end_r=0.45):
 # ==============================================================================
 def build_piece_1():
     """Build Piece 1 (Center Medallion: Vertically-Fluted Monarch Egg on Botanical Milkweed Leaf)."""
-    rim = annulus(P1_R_IN, P1_R_OUT)
+    rim = annulus(BASE_P1_R_IN, BASE_P1_R_OUT)
 
-    outer_disk = Point(0.0, 0.0).buffer(P1_R_OUT, quad_segs=64)
-    hub_top = rounded_bar_y(14.0, 17.2, HUB_HALF_W, end_r=0.5).intersection(outer_disk)
-    hub_bot = rounded_bar_y(-17.2, -14.0, HUB_HALF_W, end_r=0.5).intersection(outer_disk)
+    outer_disk = Point(0.0, 0.0).buffer(BASE_P1_R_OUT, quad_segs=64)
+    hub_top = rounded_bar_y(14.0, 17.2, BASE_HUB_HALF_W, end_r=0.5).intersection(outer_disk)
+    hub_bot = rounded_bar_y(-17.2, -14.0, BASE_HUB_HALF_W, end_r=0.5).intersection(outer_disk)
 
     # --- Sculpted Monarch Egg (y = -5.45 to +6.05 mm, belly half_w = 5.35 mm) ---
     egg_half_pts = (
@@ -344,10 +370,10 @@ def build_piece_1():
     )
     egg_full = mirror_x(Polygon(egg_half_pts))
 
-    # Central bore keel (2.00 mm) + smooth contoured shoulder (1.60 mm)
-    egg_20_spine = rounded_bar_y(-5.45, 5.90, HUB_HALF_W, end_r=0.45).intersection(egg_full)
+    # Central bore keel (1.65 mm) + smooth contoured shoulder (1.20 mm)
+    egg_20_spine = rounded_bar_y(-5.45, 5.90, BASE_HUB_HALF_W, end_r=0.45).intersection(egg_full)
     egg_20_collar = Polygon([
-        (-HUB_HALF_W, -5.30), (HUB_HALF_W, -5.30), (HUB_HALF_W, 5.65), (-HUB_HALF_W, 5.65)
+        (-BASE_HUB_HALF_W, -5.30), (BASE_HUB_HALF_W, -5.30), (BASE_HUB_HALF_W, 5.65), (-BASE_HUB_HALF_W, 5.65)
     ]).intersection(egg_full.buffer(0.05))
     egg_20 = unary_union([egg_20_spine, egg_20_collar]).buffer(0)
 
@@ -433,15 +459,25 @@ def build_piece_1():
     poly_12 = poly_12.difference(corridor_clear)
     poly_16 = poly_16.difference(corridor_clear)
 
+    poly_06 = scale_xy(poly_06)
+    poly_12 = scale_xy(poly_12)
+    poly_16 = scale_xy(poly_16)
+    poly_20 = scale_xy(poly_20)
+
     solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
     cone_top = make_point_cone(P1_R_OUT, +1.0)
     cone_bot = make_point_cone(-P1_R_OUT, -1.0)
     solid = m3d.Manifold.batch_boolean([solid, cone_top, cone_bot], m3d.OpType.Add)
 
-    open_mouth_flares = [(-14.0, -1.0), (-5.45, +1.0), (5.75, -1.0), (14.0, +1.0)]
+    open_mouth_flares = [
+        (-14.0 * XY_SCALE, -1.0),
+        (-5.45 * XY_SCALE, +1.0),
+        (5.75 * XY_SCALE, -1.0),
+        (14.0 * XY_SCALE, +1.0),
+    ]
     solid = subtract_axis_bores(solid, open_mouth_flares)
 
-    # Project point-to-point cone silhouettes onto 2.0 mm tier for accurate 2D flat renders
+    # Project point-to-point cone silhouettes onto top tier for accurate 2D flat renders
     vis_pivots = unary_union([
         cross_section_to_shapely(cone_top.project()),
         cross_section_to_shapely(cone_bot.project()),
@@ -452,8 +488,15 @@ def build_piece_1():
         "1.6": poly_16,
         "2.0": clean_poly(unary_union([poly_20, vis_pivots])),
     }
-    bore_intervals = [(-17.0, -14.0), (-5.45, 5.75), (14.0, 17.0)]
-    pivot_tips = [(-18.50, -1.0), (18.50, +1.0)]
+    bore_intervals = [
+        (-P1_R_OUT, -14.0 * XY_SCALE),
+        (-5.45 * XY_SCALE, 5.75 * XY_SCALE),
+        (14.0 * XY_SCALE, P1_R_OUT),
+    ]
+    pivot_tips = [
+        (-(P1_R_OUT + POINT_PROTRUSION), -1.0),
+        (P1_R_OUT + POINT_PROTRUSION, +1.0),
+    ]
     return solid, tiers, bore_intervals, pivot_tips
 
 
@@ -773,15 +816,15 @@ def build_caterpillar_motif_right(center_angle_deg):
 
 def build_piece_2():
     """Build Piece 2 (Middle Spinning Ring: 4 Chrysalises, 2 Open-Axis Frames, 6 Caterpillars)."""
-    inner_rim = annulus(P2_R_IN, P2_R_IN_WALL)
-    outer_rim = annulus(P2_R_OUT_WALL, P2_R_OUT)
+    inner_rim = annulus(BASE_P2_R_IN, BASE_P2_R_IN_WALL)
+    outer_rim = annulus(BASE_P2_R_OUT_WALL, BASE_P2_R_OUT)
 
-    hub_out_top = rounded_bar_y(35.6, 38.7, HUB_HALF_W, end_r=0.45).intersection(
-        Point(0.0, 0.0).buffer(P2_R_OUT, quad_segs=96)
+    hub_out_top = rounded_bar_y(35.6, 38.7, BASE_HUB_HALF_W, end_r=0.45).intersection(
+        Point(0.0, 0.0).buffer(BASE_P2_R_OUT, quad_segs=96)
     )
     hub_out_bot = affinity.scale(hub_out_top, yfact=-1.0, origin=(0.0, 0.0))
-    hub_in_top = rounded_bar_y(20.3, 23.4, HUB_HALF_W, end_r=0.45).difference(
-        Point(0.0, 0.0).buffer(P2_R_IN, quad_segs=96)
+    hub_in_top = rounded_bar_y(20.3, 23.4, BASE_HUB_HALF_W, end_r=0.45).difference(
+        Point(0.0, 0.0).buffer(BASE_P2_R_IN, quad_segs=96)
     )
     hub_in_bot = affinity.scale(hub_in_top, yfact=-1.0, origin=(0.0, 0.0))
 
@@ -820,6 +863,11 @@ def build_piece_2():
     poly_12 = poly_12.difference(c_clear)
     poly_16 = poly_16.difference(c_clear)
 
+    poly_06 = scale_xy(poly_06)
+    poly_12 = scale_xy(poly_12)
+    poly_16 = scale_xy(poly_16)
+    poly_20 = scale_xy(poly_20)
+
     solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
 
     cone_in_top = make_point_cone(P2_R_IN, -1.0)
@@ -832,7 +880,12 @@ def build_piece_2():
         m3d.OpType.Add,
     )
 
-    open_mouth_flares = [(-35.6, -1.0), (-23.4, +1.0), (23.4, -1.0), (35.6, +1.0)]
+    open_mouth_flares = [
+        (-35.6 * XY_SCALE, -1.0),
+        (-23.4 * XY_SCALE, +1.0),
+        (23.4 * XY_SCALE, -1.0),
+        (35.6 * XY_SCALE, +1.0),
+    ]
     solid = subtract_axis_bores(solid, open_mouth_flares)
 
     # Visual projection for 2D renders (shows all 4 opposing point-to-point cones cleanly)
@@ -848,8 +901,18 @@ def build_piece_2():
         "1.6": poly_16,
         "2.0": clean_poly(unary_union([poly_20, cones_vis])),
     }
-    bore_intervals = [(-38.5, -35.6), (-23.4, -20.5), (20.5, 23.4), (35.6, 38.5)]
-    pivot_tips = [(-40.00, -1.0), (-19.00, +1.0), (19.00, -1.0), (40.00, +1.0)]
+    bore_intervals = [
+        (-P2_R_OUT, -35.6 * XY_SCALE),
+        (-23.4 * XY_SCALE, -P2_R_IN),
+        (P2_R_IN, 23.4 * XY_SCALE),
+        (35.6 * XY_SCALE, P2_R_OUT),
+    ]
+    pivot_tips = [
+        (-(P2_R_OUT + POINT_PROTRUSION), -1.0),
+        (-(P2_R_IN - POINT_PROTRUSION), +1.0),
+        (P2_R_IN - POINT_PROTRUSION, -1.0),
+        (P2_R_OUT + POINT_PROTRUSION, +1.0),
+    ]
     return solid, tiers, bore_intervals, pivot_tips
 
 
@@ -982,8 +1045,8 @@ def build_inter_butterfly_dendrite():
 
 
 def build_piece_3():
-    """Build Piece 3 (Outer 6-Point Real-Wing Monarch Butterfly Snowflake, R = 42 -> 70 mm)."""
-    inner_rim = annulus(P3_R_IN, P3_R_IN_WALL)
+    """Build Piece 3 (Outer 6-Point Real-Wing Monarch Butterfly Snowflake)."""
+    inner_rim = annulus(BASE_P3_R_IN, BASE_P3_R_IN_WALL)
 
     bf = build_single_monarch_butterfly()
     dend = build_inter_butterfly_dendrite()
@@ -1016,6 +1079,11 @@ def build_piece_3():
     win_clear = unary_union([win_top, win_bot])
     poly_12 = poly_12.difference(win_clear)
 
+    poly_06 = scale_xy(poly_06)
+    poly_12 = scale_xy(poly_12)
+    poly_16 = scale_xy(poly_16)
+    poly_20 = scale_xy(poly_20)
+
     solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
 
     cone_in_top = make_point_cone(P3_R_IN, -1.0)
@@ -1036,10 +1104,13 @@ def build_piece_3():
         "2.0": clean_poly(unary_union([poly_20, cones_vis])),
     }
     bore_intervals = [
-        (-60.80, -42.0),
-        (42.0, 60.80),
+        (-60.80 * XY_SCALE, -P3_R_IN),
+        (P3_R_IN, 60.80 * XY_SCALE),
     ]
-    pivot_tips = [(-40.50, +1.0), (40.50, -1.0)]
+    pivot_tips = [
+        (-(P3_R_IN - POINT_PROTRUSION), +1.0),
+        (P3_R_IN - POINT_PROTRUSION, -1.0),
+    ]
     return solid, tiers, bore_intervals, pivot_tips
 
 
@@ -1047,7 +1118,7 @@ def build_piece_3():
 # OPTIONAL PRINTABLE MICRO THRUST-WASHER BEADS
 # ==============================================================================
 def build_stopper_beads():
-    """Build 6 tiny flat-printed PLA thrust-washer beads (OD=3.2 mm, ID=0.95 mm, H=1.20 mm)."""
+    """Build 6 tiny flat-printed PLA thrust-washer beads (OD=3.2 mm, ID=0.95 mm, H=0.90 mm)."""
     beads = []
     for i in range(6):
         cx = (i - 2.5) * 6.0
@@ -1084,12 +1155,12 @@ def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
     assert abs(com_x) < 0.02, f"{name}: asymmetric COM_x = {com_x}"
 
     # 1. Bore openness check across full fishing-line cylinder
-    ys_all = np.linspace(-70.0, 70.0, 701)
+    ys_all = np.linspace(-OUTER_RADIUS, OUTER_RADIUS, 1001)
     test_pts = np.array([
         (x, y, z)
         for y in ys_all
-        for x in (-0.36, 0.0, 0.36)
-        for z in (0.70, 1.00, 1.30)
+        for x in (-0.32, 0.0, 0.32)
+        for z in (BORE_Z0 + 0.10, BORE_Z_CTR, BORE_Z1 - 0.10)
     ])
     inside = mesh.contains(test_pts)
     if np.any(inside):
@@ -1104,20 +1175,20 @@ def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
             continue
         ys_hub = np.linspace(y_lo + 0.85, y_hi - 0.85, 9)
         for y in ys_hub:
-            wall_pts.append((0.0, y, 0.30))    # solid 0.6 mm floor
-            wall_pts.append((0.0, y, 1.70))    # solid 0.6 mm roof
-            wall_pts.append((-1.12, y, 1.00))  # left inner wall
-            wall_pts.append((+1.12, y, 1.00))  # right inner wall
-            wall_pts.append((-1.34, y, 1.00))  # outer cheek (>= 0.86 mm wall thickness)
-            wall_pts.append((+1.34, y, 1.00))
-    # Also verify point-to-point cone collar 0.15 mm behind each tip is solid around the 0.96 mm bore
+            wall_pts.append((0.0, y, BORE_Z0 / 2.0))              # solid 0.45 mm floor
+            wall_pts.append((0.0, y, (BORE_Z1 + H_HUB) / 2.0))    # solid 0.45 mm roof
+            wall_pts.append((-1.12, y, BORE_Z_CTR))               # left inner wall
+            wall_pts.append((+1.12, y, BORE_Z_CTR))               # right inner wall
+            wall_pts.append((-1.60, y, BORE_Z_CTR))               # outer cheek
+            wall_pts.append((+1.60, y, BORE_Z_CTR))
+    # Also verify point-to-point cone collar 0.15 mm behind each tip is solid around the 0.80 mm bore
     for y_tip, d_sign in pivot_tips:
         y_col = y_tip - d_sign * 0.15
         wall_pts.extend([
-            (-0.74, y_col, 1.00),
-            (+0.74, y_col, 1.00),
-            (0.0, y_col, 0.25),
-            (0.0, y_col, 1.75),
+            (-0.64, y_col, BORE_Z_CTR),
+            (+0.64, y_col, BORE_Z_CTR),
+            (0.0, y_col, BORE_Z0 / 2.0),
+            (0.0, y_col, (BORE_Z1 + H_HUB) / 2.0),
         ])
     wall_pts = np.array(wall_pts)
     solid_hit = mesh.contains(wall_pts)
@@ -1126,7 +1197,7 @@ def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
         raise AssertionError(f"{name}: bore/pivot wall breach at {bad}!")
     print(f"  Bore & pivot wall integrity: 100% solid at all {len(wall_pts)} check points!")
 
-    # 3. Structural skeleton retention check on 1.2 mm tier
+    # 3. Structural skeleton retention check on main structural tier
     struct_union = unary_union([tiers["1.2"], tiers["1.6"], tiers["2.0"]]).buffer(0)
     core_skeleton = struct_union.buffer(-0.42)
     assert not core_skeleton.is_empty, f"{name}: structural skeleton vanishes under 0.42 mm erosion!"
@@ -1138,33 +1209,40 @@ def audit_pivot_joints_and_clearances(m1, m2, m3, tm1, tm2, tm3):
     Verify:
       1. Build-plate print-in-place clearance at the point-to-point cone joints (~0.50 mm in [0.44, 0.60 mm]).
       2. Seated spin clearance when inner pieces drop -0.46 mm toward apex-to-apex contact
-         and spin 0°, 45°, and 90° around the fishing-line axis (x=0, z=1.00 mm).
+         and spin 0°, 45°, and 90° around the fishing-line axis (x=0, z=BORE_Z_CTR).
       3. Generous radial ring gap (>= 2.90 mm) outside the pivot hubs even when seated.
+      4. Full-plate footprint fits comfortably inside the Prusa MK3S+ bed (250 x 210 mm).
     """
     print("\n--- Auditing Coaxial Point-to-Point Pivot Cones & Seated Spin ---")
+    span_x = float(tm3.bounds[1][0] - tm3.bounds[0][0])
+    span_y = float(tm3.bounds[1][1] - tm3.bounds[0][1])
+    print(f"  Full-plate footprint: {span_x:.2f} x {span_y:.2f} x {H_HUB:.2f} mm (Prusa MK3S+ bed: 250 x 210 mm)")
+    assert span_x <= 240.0 and span_y <= 202.0, f"Exceeds MK3S+ safe bed area: {span_x:.2f} x {span_y:.2f} mm"
+
     g12 = m1.min_gap(m2, 5.0)
     g23 = m2.min_gap(m3, 5.0)
     print(f"  Build-plate print-in-place gap: P1<->P2 = {g12:.4f} mm | P2<->P3 = {g23:.4f} mm (target 0.44..0.60 mm)")
     assert 0.44 <= g12 <= 0.60, f"Print-in-place gap P1-P2 out of range: {g12:.4f} mm"
     assert 0.44 <= g23 <= 0.60, f"Print-in-place gap P2-P3 out of range: {g23:.4f} mm"
 
-    # Simulate seated position (-0.46 mm drop, just 0.04 mm shy of apex contact) + spin around (x=0, z=1.00)
+    # Simulate seated position (-0.46 mm drop, just 0.04 mm shy of apex contact) + spin around (x=0, z=BORE_Z_CTR)
     for ang in (0.0, 45.0, 90.0):
-        m1_seated = m1.translate([0.0, 0.0, -1.0]).rotate([0.0, ang, 0.0]).translate([0.0, -0.46, 1.0])
+        m1_seated = m1.translate([0.0, 0.0, -BORE_Z_CTR]).rotate([0.0, ang, 0.0]).translate([0.0, -0.46, BORE_Z_CTR])
         g_spin12 = m1_seated.min_gap(m2, 2.0)
-        m2_seated = m2.translate([0.0, 0.0, -1.0]).rotate([0.0, ang, 0.0]).translate([0.0, -0.46, 1.0])
+        m2_seated = m2.translate([0.0, 0.0, -BORE_Z_CTR]).rotate([0.0, ang, 0.0]).translate([0.0, -0.46, BORE_Z_CTR])
         g_spin23 = m2_seated.min_gap(m3, 2.0)
         print(f"  Seated (-0.46 mm) & rotated {ang:4.0f}°: apex clearance P1->P2 = {g_spin12:.4f} mm | P2->P3 = {g_spin23:.4f} mm")
         assert g_spin12 > 0.02, f"Collision when P1 seated & rotated {ang}°: {g_spin12:.4f}"
         assert g_spin23 > 0.02, f"Collision when P2 seated & rotated {ang}°: {g_spin23:.4f}"
 
-    # Verify outer ring body clearance (excluding |x| <= 2.2 pivot hubs) remains >= 2.90 mm when dropped -0.50 mm
-    outer_mask1 = np.abs(tm1.vertices[:, 0]) > 2.2
-    outer_mask2 = np.abs(tm2.vertices[:, 0]) > 2.2
+    # Verify outer ring body clearance (excluding |x| <= hub_excl pivot hubs) remains >= 2.90 mm when dropped -0.50 mm
+    hub_excl = HUB_HALF_W + 0.5
+    outer_mask1 = np.abs(tm1.vertices[:, 0]) > hub_excl
+    outer_mask2 = np.abs(tm2.vertices[:, 0]) > hub_excl
     r1_ring_max = float(np.max(np.sqrt(tm1.vertices[outer_mask1, 0] ** 2 + (tm1.vertices[outer_mask1, 1] - 0.50) ** 2 + tm1.vertices[outer_mask1, 2] ** 2)))
     r2_ring_min = float(np.min(np.linalg.norm(tm2.vertices[outer_mask2, :2], axis=1)))
     r2_ring_max = float(np.max(np.sqrt(tm2.vertices[outer_mask2, 0] ** 2 + (tm2.vertices[outer_mask2, 1] - 0.50) ** 2 + tm2.vertices[outer_mask2, 2] ** 2)))
-    r3_ring_min = float(np.min(np.linalg.norm(tm3.vertices[np.abs(tm3.vertices[:, 0]) > 2.2, :2], axis=1)))
+    r3_ring_min = float(np.min(np.linalg.norm(tm3.vertices[np.abs(tm3.vertices[:, 0]) > hub_excl, :2], axis=1)))
     gap_ring12 = r2_ring_min - r1_ring_max
     gap_ring23 = r3_ring_min - r2_ring_max
     print(f"  Seated Ring-to-Ring Radial Clearance (-0.50 mm): P1->P2 = {gap_ring12:.2f} mm | P2->P3 = {gap_ring23:.2f} mm (target >= 2.90 mm)")
@@ -1235,15 +1313,15 @@ def render_suncatcher_preview(t1, t2, t3):
     fig.patch.set_facecolor("#0f1e36")
     ax.set_facecolor("#0f1e36")
 
-    for r, alpha in [(85, 0.05), (72, 0.07), (52, 0.09), (32, 0.09)]:
+    for r, alpha in [(85 * XY_SCALE, 0.05), (72 * XY_SCALE, 0.07), (52 * XY_SCALE, 0.09), (32 * XY_SCALE, 0.09)]:
         ax.add_patch(Circle((0, 0), r, facecolor="#38649c", edgecolor="none", alpha=alpha))
 
     shadow_pal = {"0.6": "#07101f", "1.2": "#07101f", "1.6": "#07101f", "2.0": "#07101f"}
     for t in (t1, t2, t3):
-        draw_piece_tiers(ax, t, shadow_pal, shift_xy=(1.2, -1.4), edge_lw=0.0)
+        draw_piece_tiers(ax, t, shadow_pal, shift_xy=(1.2 * XY_SCALE, -1.4 * XY_SCALE), edge_lw=0.0)
 
     pla_pal = {
-        "0.6": "#8cb0d6",
+        "0.6": "#7aa6d4",
         "1.2": "#d7e5f4",
         "1.6": "#ffffff",
         "2.0": "#ffffff",
@@ -1252,28 +1330,38 @@ def render_suncatcher_preview(t1, t2, t3):
         draw_piece_tiers(ax, t, pla_pal, edge_lw=0.35, edge_color="#c6d6e8")
 
     # Show fishing line exiting top & bottom heads and inside open windows + 0.50 mm pivot gaps
-    ax.plot([0, 0], [-76.0, -60.6], color="#a8d8ff", lw=1.1, alpha=0.85)
-    ax.plot([0, 0], [60.6, 76.0], color="#a8d8ff", lw=1.1, alpha=0.85)
-    for y0, y1 in [(-40.50, -40.00), (-35.6, -23.4), (-19.00, -18.50),
-                   (-14.0, -5.45), (6.08, 14.0), (18.50, 19.00), (23.4, 35.6),
-                   (40.00, 40.50)]:
+    head_y = 60.6 * XY_SCALE
+    lim_y = 76.0 * XY_SCALE
+    ax.plot([0, 0], [-lim_y, -head_y], color="#a8d8ff", lw=1.1, alpha=0.85)
+    ax.plot([0, 0], [head_y, lim_y], color="#a8d8ff", lw=1.1, alpha=0.85)
+    for y0, y1 in [
+        (-(P3_R_IN - POINT_PROTRUSION), -(P2_R_OUT + POINT_PROTRUSION)),
+        (-35.6 * XY_SCALE, -23.4 * XY_SCALE),
+        (-(P2_R_IN - POINT_PROTRUSION), -(P1_R_OUT + POINT_PROTRUSION)),
+        (-14.0 * XY_SCALE, -5.45 * XY_SCALE),
+        (6.08 * XY_SCALE, 14.0 * XY_SCALE),
+        (P1_R_OUT + POINT_PROTRUSION, P2_R_IN - POINT_PROTRUSION),
+        (23.4 * XY_SCALE, 35.6 * XY_SCALE),
+        (P2_R_OUT + POINT_PROTRUSION, P3_R_IN - POINT_PROTRUSION),
+    ]:
         ax.plot([0, 0], [y0, y1], color="#8cc8ff", lw=0.9, alpha=0.8)
 
-    ax.set_xlim(-78, 78)
-    ax.set_ylim(-78, 78)
+    lim = 78.0 * XY_SCALE
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
     ax.set_aspect("equal")
     ax.axis("off")
     ax.set_title(
-        "Lifecycle of a Monarch Butterfly — Point-to-Point Coaxial White PLA Snowflake (138 mm Ø)",
+        f"Lifecycle of a Monarch Butterfly — Point-to-Point Coaxial White PLA Snowflake (~197 mm Ø × {H_HUB:.2f} mm)",
         color="#eef4fb",
-        fontsize=12.0,
+        fontsize=11.4,
         fontweight="bold",
         pad=14,
     )
     ax.text(
-        0, -75.5,
-        "Backlit White PLA  •  Point-to-Point Micro-Cone Pivots (Minimal Contact / Zero Binding)  •  Stage 1 Egg → Stages 2–3 Caterpillars & Chrysalises → Stage 4 Real Monarchs",
-        color="#9dbce0", fontsize=7.6, ha="center",
+        0, -75.5 * XY_SCALE,
+        "Backlit White PLA • 0.15 mm Layers • Prusa MK3S+ Full-Bed • Point-to-Point Micro-Cone Pivots • Stage 1 Egg → Stages 2–3 Caterpillars & Chrysalises → Stage 4 Real Monarchs",
+        color="#9dbce0", fontsize=7.0, ha="center",
     )
     out = RENDER_DIR / "preview_suncatcher.png"
     fig.savefig(out, dpi=240, bbox_inches="tight", facecolor=fig.get_facecolor())
@@ -1294,24 +1382,32 @@ def render_heightmap_and_bores(t1, t2, t3):
     for t in (t1, t2, t3):
         draw_piece_tiers(ax, t, elev_pal, edge_lw=0.25, edge_color="#0f172a")
 
-    for r, lbl in [(17, "Ø34"), (20.5, "Ø41"), (38.5, "Ø77"), (42, "Ø84"), (69, "Ø138 mm")]:
+    ref_circles = [
+        (P1_R_OUT, f"Ø{2 * P1_R_OUT:.0f}"),
+        (P2_R_IN, f"Ø{2 * P2_R_IN:.0f}"),
+        (P2_R_OUT, f"Ø{2 * P2_R_OUT:.0f}"),
+        (P3_R_IN, f"Ø{2 * P3_R_IN:.0f}"),
+        (66.7 * XY_SCALE, f"Ø{2 * 66.7 * XY_SCALE:.0f} mm"),
+    ]
+    for r, lbl in ref_circles:
         c = Circle((0, 0), r, fill=False, edgecolor="#94a3b8", lw=0.6, ls=":")
         ax.add_patch(c)
         ax.text(r * 0.71, -r * 0.71, lbl, fontsize=7.5, color="#475569",
                 bbox=dict(boxstyle="round,pad=0.15", fc="#f8fafc", ec="none", alpha=0.85))
 
-    ax.plot([0, 0], [-76, 76], color="#dc2626", lw=1.2, ls="--", alpha=0.85)
+    ax.plot([0, 0], [-76.0 * XY_SCALE, 76.0 * XY_SCALE], color="#dc2626", lw=1.2, ls="--", alpha=0.85)
 
     legend_items = [
-        Patch(facecolor="#bae6fd", edgecolor="#0f172a", label="0.60 mm (3 layers): Translucent egg flutes, stripes & wing dots"),
-        Patch(facecolor="#38bdf8", edgecolor="#0f172a", label="1.20 mm (6 layers): Gossamer lacy Monarch wings & botanical scrolls"),
-        Patch(facecolor="#f59e0b", edgecolor="#0f172a", label="1.60 mm (8 layers): Caterpillar 3rd-tone stripes, chrysalis gold dots & bevels"),
-        Patch(facecolor="#1e3a8a", edgecolor="#0f172a", label="2.00 mm (10 layers): Point-to-point pivot cones, bore hubs & bodies"),
+        Patch(facecolor="#bae6fd", edgecolor="#0f172a", label=f"{H_TRANS:.2f} mm ({round(H_TRANS / LAYER_H)} layers): Translucent egg flutes, stripes & wing dots"),
+        Patch(facecolor="#38bdf8", edgecolor="#0f172a", label=f"{H_MAIN:.2f} mm ({round(H_MAIN / LAYER_H)} layers): Gossamer lacy Monarch wings & botanical scrolls"),
+        Patch(facecolor="#f59e0b", edgecolor="#0f172a", label=f"{H_ACCENT:.2f} mm ({round(H_ACCENT / LAYER_H)} layers): Caterpillar 3rd-tone stripes, chrysalis gold dots & bevels"),
+        Patch(facecolor="#1e3a8a", edgecolor="#0f172a", label=f"{H_HUB:.2f} mm ({round(H_HUB / LAYER_H)} layers): Point-to-point pivot cones, bore hubs & bodies"),
     ]
     ax.legend(handles=legend_items, loc="upper left", fontsize=7.8, frameon=True, facecolor="#ffffff", edgecolor="#cbd5e1")
 
-    ax.set_xlim(-78, 78)
-    ax.set_ylim(-78, 78)
+    lim = 78.0 * XY_SCALE
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
     ax.set_aspect("equal")
     ax.set_xlabel("X (mm)", fontsize=9, color="#334155")
     ax.set_ylabel("Y (mm) — Vertical Hanging / Fishing-Line Axis", fontsize=9, color="#334155")
@@ -1336,9 +1432,10 @@ def render_macro_details(t1, t2, t3, m1, m2, tm1, tm2):
     ax = fig.add_subplot(gs[0, 0])
     ax.set_facecolor("#f8fafc")
     draw_piece_tiers(ax, t1, elev_pal, edge_lw=0.35, edge_color="#0f172a")
-    ax.plot([0, 0], [-20, 20], color="#dc2626", lw=1.0, ls="--", alpha=0.8)
-    ax.set_xlim(-20, 20)
-    ax.set_ylim(-20, 20)
+    lim_a = 20.0 * XY_SCALE
+    ax.plot([0, 0], [-lim_a, lim_a], color="#dc2626", lw=1.0, ls="--", alpha=0.8)
+    ax.set_xlim(-lim_a, lim_a)
+    ax.set_ylim(-lim_a, lim_a)
     ax.set_aspect("equal")
     ax.set_title("A. Piece 1: Egg on Milkweed & Point Pivot Cones", fontsize=10.5, fontweight="bold")
     ax.grid(True, lw=0.3, alpha=0.4)
@@ -1347,8 +1444,8 @@ def render_macro_details(t1, t2, t3, m1, m2, tm1, tm2):
     ax = fig.add_subplot(gs[0, 1])
     ax.set_facecolor("#f8fafc")
     draw_piece_tiers(ax, t2, elev_pal, edge_lw=0.35, edge_color="#0f172a")
-    ax.set_xlim(4, 41)
-    ax.set_ylim(-2, 35)
+    ax.set_xlim(4.0 * XY_SCALE, 41.0 * XY_SCALE)
+    ax.set_ylim(-2.0 * XY_SCALE, 35.0 * XY_SCALE)
     ax.set_aspect("equal")
     ax.set_title("B. Piece 2: Sinuous Caterpillars & Beaded Chrysalis", fontsize=10.5, fontweight="bold")
     ax.grid(True, lw=0.3, alpha=0.4)
@@ -1357,21 +1454,22 @@ def render_macro_details(t1, t2, t3, m1, m2, tm1, tm2):
     ax = fig.add_subplot(gs[1, 0])
     ax.set_facecolor("#f8fafc")
     draw_piece_tiers(ax, t3, elev_pal, edge_lw=0.35, edge_color="#0f172a")
-    ax.plot([0, 0], [39, 69], color="#dc2626", lw=1.0, ls="--", alpha=0.8)
-    ax.set_xlim(-23, 23)
-    ax.set_ylim(39, 69)
+    ax.plot([0, 0], [39.0 * XY_SCALE, 69.0 * XY_SCALE], color="#dc2626", lw=1.0, ls="--", alpha=0.8)
+    ax.set_xlim(-23.0 * XY_SCALE, 23.0 * XY_SCALE)
+    ax.set_ylim(39.0 * XY_SCALE, 69.0 * XY_SCALE)
     ax.set_aspect("equal")
     ax.set_title("C. Piece 3: Gossamer Lacy Monarch Wing & Point Cone", fontsize=10.5, fontweight="bold")
     ax.grid(True, lw=0.3, alpha=0.4)
 
     # Panel D: Two stacked cross-section views of the ACTUAL Gap 1->2 point-to-point joint!
     sub_gs = gs[1, 1].subgridspec(2, 1, hspace=0.44)
+    y_mid = -0.5 * (P1_R_OUT + P2_R_IN)
 
-    # D1 (Top): XY Horizontal slice at Z = 1.00 mm (swap (x,y)->(y,x) so Y is horizontal & X is vertical)
+    # D1 (Top): XY Horizontal slice at Z = BORE_Z_CTR (swap (x,y)->(y,x) so Y is horizontal & X is vertical)
     ax_xy = fig.add_subplot(sub_gs[0, 0])
     ax_xy.set_facecolor("#f8fafc")
-    xy_p1 = shapely.transform(cross_section_to_shapely(m1.slice(1.00)), lambda coords: coords[:, ::-1])
-    xy_p2 = shapely.transform(cross_section_to_shapely(m2.slice(1.00)), lambda coords: coords[:, ::-1])
+    xy_p1 = shapely.transform(cross_section_to_shapely(m1.slice(BORE_Z_CTR)), lambda coords: coords[:, ::-1])
+    xy_p2 = shapely.transform(cross_section_to_shapely(m2.slice(BORE_Z_CTR)), lambda coords: coords[:, ::-1])
     p1_patch = shapely_to_mpl_patch(xy_p1, facecolor="#38bdf8", edgecolor="#0f172a", lw=1.0, alpha=0.92)
     p2_patch = shapely_to_mpl_patch(xy_p2, facecolor="#1e3a8a", edgecolor="#0f172a", lw=1.0, alpha=0.92)
     if p1_patch:
@@ -1379,25 +1477,25 @@ def render_macro_details(t1, t2, t3, m1, m2, tm1, tm2):
     if p2_patch:
         ax_xy.add_patch(p2_patch)
     ax_xy.axhline(0.0, color="#dc2626", lw=0.9, ls="--", alpha=0.85)
-    ax_xy.set_xlim(-21.2, -16.2)
-    ax_xy.set_ylim(-2.4, 2.4)
+    ax_xy.set_xlim(y_mid - 3.4, y_mid + 3.4)
+    ax_xy.set_ylim(-3.1, 3.1)
     ax_xy.set_aspect("equal")
-    ax_xy.text(-17.3, 1.98, "Piece 1 Point Cone", fontsize=7.5, color="#0369a1", fontweight="bold", ha="center",
+    ax_xy.text(y_mid + 1.9, 2.55, "Piece 1 Point Cone", fontsize=7.5, color="#0369a1", fontweight="bold", ha="center",
                bbox=dict(boxstyle="round,pad=0.15", fc="#ffffff", ec="none", alpha=0.88))
-    ax_xy.text(-20.2, 1.98, "Piece 2 Point Cone", fontsize=7.5, color="#1e3a8a", fontweight="bold", ha="center",
+    ax_xy.text(y_mid - 1.9, 2.55, "Piece 2 Point Cone", fontsize=7.5, color="#1e3a8a", fontweight="bold", ha="center",
                bbox=dict(boxstyle="round,pad=0.15", fc="#ffffff", ec="none", alpha=0.88))
-    ax_xy.text(-18.75, -1.98, "0.50 mm print gap • Ø 1.78 mm tip", fontsize=7.1, color="#b91c1c", fontweight="bold", ha="center",
+    ax_xy.text(y_mid, -2.55, "0.50 mm print gap • Ø 1.62 mm tip", fontsize=7.1, color="#b91c1c", fontweight="bold", ha="center",
                bbox=dict(boxstyle="round,pad=0.15", fc="#ffffff", ec="#fca5a5", alpha=0.92))
     ax_xy.set_xlabel("Y (mm)", fontsize=8)
     ax_xy.set_ylabel("X (mm)", fontsize=8)
-    ax_xy.set_title("D1. Point-to-Point Joint Slice at Z = 1.00 mm (XY Plan View)", fontsize=9.8, fontweight="bold")
+    ax_xy.set_title(f"D1. Point-to-Point Joint Slice at Z = {BORE_Z_CTR:.3f} mm (XY Plan View)", fontsize=9.8, fontweight="bold")
     ax_xy.grid(True, lw=0.3, alpha=0.4)
 
-    # D2 (Bottom): YZ Vertical slices — translucent X=0.85 side wall behind, crisp X=0.00 center bore slice in front
+    # D2 (Bottom): YZ Vertical slices — translucent X=0.65 side wall behind, crisp X=0.00 center bore slice in front
     ax_yz = fig.add_subplot(sub_gs[1, 0])
     ax_yz.set_facecolor("#f8fafc")
-    yz1_wall = section_yz_to_shapely(tm1, 0.85)
-    yz2_wall = section_yz_to_shapely(tm2, 0.85)
+    yz1_wall = section_yz_to_shapely(tm1, 0.65)
+    yz2_wall = section_yz_to_shapely(tm2, 0.65)
     for g_w, fc, ec in [(yz1_wall, "#bae6fd", "#0284c7"), (yz2_wall, "#93c5fd", "#1e3a8a")]:
         pw = shapely_to_mpl_patch(g_w, facecolor=fc, edgecolor=ec, lw=0.9, ls=":", alpha=0.55)
         if pw:
@@ -1408,16 +1506,16 @@ def render_macro_details(t1, t2, t3, m1, m2, tm1, tm2):
         pc = shapely_to_mpl_patch(g_c, facecolor=fc, edgecolor=ec, lw=1.1, alpha=0.90)
         if pc:
             ax_yz.add_patch(pc)
-    for z_line in np.arange(0.0, 2.2, 0.20):
+    for z_line in np.arange(0.0, H_HUB + LAYER_H * 0.5, LAYER_H):
         ax_yz.axhline(z_line, color="#94a3b8", lw=0.5, ls=":")
-    ax_yz.axhline(1.00, color="#dc2626", lw=0.9, ls="--", alpha=0.9)
-    ax_yz.set_xlim(-21.2, -16.2)
-    ax_yz.set_ylim(-0.2, 2.4)
+    ax_yz.axhline(BORE_Z_CTR, color="#dc2626", lw=0.9, ls="--", alpha=0.9)
+    ax_yz.set_xlim(y_mid - 3.4, y_mid + 3.4)
+    ax_yz.set_ylim(-0.2, 2.05)
     ax_yz.set_aspect("equal")
-    ax_yz.text(-18.70, 2.14, "Flat Z=0 recessed 0.14 mm + 45° cones", fontsize=7.2, color="#1e3a8a", fontweight="bold", ha="center")
+    ax_yz.text(y_mid, 1.78, "Flat Z=0 recessed 0.10 mm + 45° cones", fontsize=7.2, color="#1e3a8a", fontweight="bold", ha="center")
     ax_yz.set_xlabel("Y (mm)", fontsize=8)
     ax_yz.set_ylabel("Z (mm)", fontsize=8)
-    ax_yz.set_title("D2. Vertical YZ Slices (X=0.0 bore cutaway + X=0.85 dotted wall)", fontsize=9.8, fontweight="bold")
+    ax_yz.set_title("D2. Vertical YZ Slices (X=0.0 bore cutaway + X=0.65 dotted wall)", fontsize=9.8, fontweight="bold")
 
     fig.suptitle("Point-to-Point Monarch Snowflake — Macro Geometry & Joint Cross-Sections", fontsize=13, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0, 0, 1, 0.96])
