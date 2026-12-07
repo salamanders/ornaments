@@ -154,7 +154,7 @@ def scale_xy(geom):
     """Scale a 2D Shapely geometry from base motif coordinates to build-plate mm."""
     if geom is None or geom.is_empty:
         return Polygon()
-    return affinity.scale(geom, xfact=XY_SCALE, yfact=XY_SCALE, origin=(0.0, 0.0))
+    return affinity.scale(geom, xfact=XY_SCALE, yfact=XY_SCALE, origin=(0.0, 0.0)).buffer(0)
 
 
 def annulus(r_in, r_out, n=180):
@@ -233,9 +233,9 @@ def shapely_to_cross_section(geom):
 def build_layered_manifold(poly_06, poly_12, poly_16, poly_20):
     """Build a single watertight Manifold from 4 relief height tiers on Z=0."""
     p20 = clean_poly(poly_20)
-    p16 = clean_poly(unary_union([poly_16, p20]))
-    p12 = clean_poly(unary_union([poly_12, p16]))
-    p06 = clean_poly(unary_union([poly_06, p12]))
+    p16 = clean_poly(unary_union([clean_poly(poly_16), p20]))
+    p12 = clean_poly(unary_union([clean_poly(poly_12), p16]))
+    p06 = clean_poly(unary_union([clean_poly(poly_06), p12]))
 
     parts = []
     if not p06.is_empty:
@@ -486,18 +486,18 @@ def build_piece_1():
         width=0.92,
     )
 
-    # 5 pairs of graceful S-curved pinnate milkweed veins
-    vein_1 = curve_stroke(cubic_bezier((1.60, -10.8), (3.60, -10.8), (5.00, -10.2), (6.00, -9.40), 16), width=0.72)
-    vein_2 = curve_stroke(cubic_bezier((4.60, -6.50), (6.20, -6.20), (7.50, -5.60), (8.40, -4.80), 18), width=0.72)
-    vein_3 = curve_stroke(cubic_bezier((6.30, -2.00), (7.80, -1.80), (9.00, -1.20), (10.05, -0.30), 18), width=0.72)
-    vein_4 = curve_stroke(cubic_bezier((5.40,  2.20), (7.00,  2.70), (8.30,  3.50), (9.40,  4.50), 18), width=0.72)
-    vein_5 = curve_stroke(cubic_bezier((2.80,  6.80), (4.60,  7.40), (5.90,  8.30), (6.90,  9.40), 16), width=0.72)
+    # 5 pairs of graceful S-curved pinnate milkweed veins (anchored cleanly into egg_rim / rail & flush on leaf_edge)
+    vein_1 = curve_stroke(cubic_bezier((1.60, -10.8), (3.80, -10.75), (5.80, -10.15), (7.52, -9.20), 18), width=0.72)
+    vein_2 = curve_stroke(cubic_bezier((4.70, -5.75), (6.50, -5.65), (8.20, -5.25), (9.67, -4.60), 18), width=0.72)
+    vein_3 = curve_stroke(cubic_bezier((6.30, -2.00), (7.65, -1.75), (8.90, -1.15), (9.94, -0.30), 18), width=0.72)
+    vein_4 = curve_stroke(cubic_bezier((5.35,  2.20), (6.65,  2.65), (7.75,  3.45), (8.69,  4.40), 18), width=0.72)
+    vein_5 = curve_stroke(cubic_bezier((2.75,  6.35), (4.05,  6.95), (5.20,  7.80), (6.17,  8.80), 18), width=0.72)
 
     # Curling Art Nouveau milkweed-floss tendrils & side curls anchoring leaf into inner rim (R=15.0)
-    tie_upper = curve_stroke(cubic_bezier((6.90, 9.40), (9.00, 10.1), (10.9, 9.15), (12.8, 9.80), 18), width=0.88)
-    floss_up_curl = curve_stroke(cubic_bezier((8.80, 9.70), (10.2, 11.4), (11.5, 11.8), (11.2, 10.6), 14), width=0.74)
-    tie_lower = curve_stroke(cubic_bezier((8.40, -4.80), (10.3, -6.40), (11.9, -6.20), (13.6, -7.80), 18), width=0.88)
-    floss_lo_curl = curve_stroke(cubic_bezier((10.1, -6.20), (10.5, -8.30), (12.0, -9.00), (12.4, -7.80), 14), width=0.74)
+    tie_upper = curve_stroke(cubic_bezier((6.17, 8.80), (8.20, 9.85), (10.50, 9.25), (12.80, 9.80), 18), width=0.88)
+    floss_up_curl = curve_stroke(cubic_bezier((8.25, 9.40), (8.95, 11.20), (10.05, 12.15), (10.55, 11.45), 14), width=0.74)
+    tie_lower = curve_stroke(cubic_bezier((9.67, -4.60), (11.10, -5.65), (12.25, -6.40), (13.60, -7.80), 18), width=0.88)
+    floss_lo_curl = curve_stroke(cubic_bezier((10.90, -5.49), (10.75, -7.75), (11.65, -9.25), (12.75, -9.15), 14), width=0.74)
 
     leaf_frame = remove_micro_holes(
         mirror_x(
