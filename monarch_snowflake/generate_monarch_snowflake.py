@@ -377,6 +377,35 @@ def rounded_bar_y(y_lo, y_hi, half_w, end_r=0.45):
     return box
 
 
+def tapered_hub_y(y_outer, y_taper_start, y_inner, hw_outer, hw_inner):
+    """Create a bore hub along Y with full width across the ring and a smooth botanical taper at the inner end."""
+    if y_outer > y_inner:
+        half = (
+            [(0.0, y_outer), (hw_outer, y_outer), (hw_outer, y_taper_start)]
+            + cubic_bezier(
+                (hw_outer, y_taper_start),
+                (hw_outer, y_taper_start - 0.45 * (y_taper_start - y_inner)),
+                (hw_inner + 0.14 * (hw_outer - hw_inner), y_inner + 0.25 * (y_taper_start - y_inner)),
+                (hw_inner, y_inner),
+                14,
+            )
+            + [(0.0, y_inner)]
+        )
+    else:
+        half = (
+            [(0.0, y_outer), (hw_outer, y_outer), (hw_outer, y_taper_start)]
+            + cubic_bezier(
+                (hw_outer, y_taper_start),
+                (hw_outer, y_taper_start + 0.45 * (y_inner - y_taper_start)),
+                (hw_inner + 0.14 * (hw_outer - hw_inner), y_inner - 0.25 * (y_inner - y_taper_start)),
+                (hw_inner, y_inner),
+                14,
+            )
+            + [(0.0, y_inner)]
+        )
+    return mirror_x(Polygon(half)).buffer(0)
+
+
 # ==============================================================================
 # PIECE 1: CENTER MEDALLION — STAGE 1: MONARCH EGG ON MILKWEED (R = 0 -> 17 mm)
 # ==============================================================================
@@ -385,82 +414,89 @@ def build_piece_1():
     rim = annulus(BASE_P1_R_IN, BASE_P1_R_OUT)
 
     outer_disk = Point(0.0, 0.0).buffer(BASE_P1_R_OUT, quad_segs=64)
-    hub_top = rounded_bar_y(14.0, 17.2, BASE_HUB_HALF_W, end_r=0.5).intersection(outer_disk)
-    hub_bot = rounded_bar_y(-17.2, -14.0, BASE_HUB_HALF_W, end_r=0.5).intersection(outer_disk)
+    hub_top = tapered_hub_y(17.2, 15.0, 14.0, BASE_HUB_HALF_W, 1.22).intersection(outer_disk)
+    hub_bot = affinity.scale(hub_top, yfact=-1.0, origin=(0.0, 0.0))
 
-    # --- Sculpted Monarch Egg (y = -5.45 to +6.05 mm, belly half_w = 5.35 mm) ---
+    # --- Sculpted Monarch Egg (y = -6.95 to +7.80 base -> ~20.3 x 21.8 mm scaled) ---
     egg_half_pts = (
-        [(0.0, -5.45)]
-        + cubic_bezier((0.0, -5.45), (3.4, -5.45), (5.35, -4.3), (5.35, -1.7), 18)
-        + cubic_bezier((5.35, -1.7), (5.35, 1.1), (3.45, 4.3), (1.90, 5.72), 22)
-        + cubic_bezier((1.90, 5.72), (1.70, 5.98), (0.95, 6.08), (0.0, 6.08), 10)
+        [(0.0, -6.95)]
+        + cubic_bezier((0.0, -6.95), (4.35, -6.95), (6.85, -5.45), (6.85, -2.05), 18)
+        + cubic_bezier((6.85, -2.05), (6.85, 1.55), (4.45, 5.55), (2.40, 7.35), 22)
+        + cubic_bezier((2.40, 7.35), (2.05, 7.70), (1.15, 7.80), (0.0, 7.80), 10)
     )
     egg_full = mirror_x(Polygon(egg_half_pts))
 
-    # Central bore keel (1.65 mm) + smooth contoured shoulder (1.20 mm)
-    egg_20_spine = rounded_bar_y(-5.45, 5.90, BASE_HUB_HALF_W, end_r=0.45).intersection(egg_full)
-    egg_20_collar = Polygon([
-        (-BASE_HUB_HALF_W, -5.30), (BASE_HUB_HALF_W, -5.30), (BASE_HUB_HALF_W, 5.65), (-BASE_HUB_HALF_W, 5.65)
-    ]).intersection(egg_full.buffer(0.05))
-    egg_20 = unary_union([egg_20_spine, egg_20_collar]).buffer(0)
-
-    egg_16 = mirror_x(
+    # Slimmer central bore keel (1.65 mm) + delicate contoured ridge highlight (1.20 mm)
+    egg_keel_hw = 1.28
+    egg_20 = mirror_x(
         Polygon(
-            [(0.0, -5.45), (2.25, -5.35)]
-            + cubic_bezier((2.25, -5.35), (2.45, -2.0), (2.35, 2.0), (1.85, 5.90), 16)
-            + [(0.0, 6.02)]
+            [(0.0, -6.95), (egg_keel_hw, -6.95)]
+            + cubic_bezier((egg_keel_hw, -6.95), (egg_keel_hw, -2.0), (egg_keel_hw, 3.5), (1.16, 7.55), 14)
+            + [(0.0, 7.75)]
         )
     ).intersection(egg_full)
 
-    # Raised 1.20 mm Faceted Egg Flutes: outer rim + 2 longitudinal meridian ribs + 2 arched cross-ribs
-    egg_rim = egg_full.difference(egg_full.buffer(-0.84))
+    egg_16 = mirror_x(
+        Polygon(
+            [(0.0, -6.95), (1.58, -6.85)]
+            + cubic_bezier((1.58, -6.85), (1.74, -2.0), (1.68, 3.0), (1.36, 7.55), 14)
+            + [(0.0, 7.75)]
+        )
+    ).intersection(egg_full)
+
+    # Raised 0.90 mm Faceted Egg Flutes: outer rim + 2 longitudinal meridian ribs + 3 arched cross-ribs
+    egg_rim = egg_full.difference(egg_full.buffer(-0.78))
     meridian_in = curve_stroke(
-        cubic_bezier((2.20, -5.15), (2.95, -2.4), (2.90, 0.9), (1.45, 5.45), 22),
-        width=0.66,
+        cubic_bezier((2.65, -6.60), (3.75, -2.9), (3.70, 1.3), (1.80, 7.15), 22),
+        width=0.62,
     )
     meridian_out = curve_stroke(
-        cubic_bezier((3.55, -4.65), (4.55, -2.2), (4.40, 0.8), (2.25, 4.75), 22),
-        width=0.66,
+        cubic_bezier((4.55, -5.95), (5.85, -2.6), (5.65, 1.2), (2.90, 6.20), 22),
+        width=0.62,
     )
     cross_lo = curve_stroke(
-        cubic_bezier((1.50, -1.90), (3.10, -2.25), (4.20, -2.10), (5.35, -1.60), 16),
-        width=0.62,
+        cubic_bezier((1.20, -3.55), (3.60, -4.05), (5.30, -3.85), (6.80, -3.15), 16),
+        width=0.58,
+    )
+    cross_mid = curve_stroke(
+        cubic_bezier((1.20, -0.05), (3.60, -0.35), (5.30, -0.20), (6.75, 0.35), 16),
+        width=0.58,
     )
     cross_hi = curve_stroke(
-        cubic_bezier((1.50, 1.85), (2.80, 1.55), (3.80, 1.65), (4.70, 2.05), 16),
-        width=0.62,
+        cubic_bezier((1.20, 3.45), (3.10, 3.20), (4.50, 3.35), (5.55, 3.85), 16),
+        width=0.58,
     )
-    egg_ribs = mirror_x(unary_union([meridian_in, meridian_out, cross_lo, cross_hi])).intersection(egg_full)
+    egg_ribs = mirror_x(unary_union([meridian_in, meridian_out, cross_lo, cross_mid, cross_hi])).intersection(egg_full)
     egg_12 = remove_micro_holes(unary_union([egg_rim, egg_ribs]), min_hole_area=0.22)
 
     # --- Gossamer Botanical Milkweed Leaf (Asclepias) with 5 Pinnate S-Veins & Floss Scrolls ---
     leaf_edge_pts = (
-        cubic_bezier((1.35, -14.3), (4.2, -12.6), (9.3, -8.7), (9.3, -1.7), 26)
-        + cubic_bezier((9.3, -1.7), (9.4, 4.4), (4.9, 10.4), (1.35, 14.3), 26)
+        cubic_bezier((1.35, -14.3), (4.6, -12.6), (10.0, -8.7), (10.0, -1.7), 26)
+        + cubic_bezier((10.0, -1.7), (10.1, 4.6), (5.4, 10.4), (1.35, 14.3), 26)
     )
     leaf_edge = curve_stroke(leaf_edge_pts, width=0.96)
 
     # Curved open-axis corridor rails (leaving x ∈ [-0.92, +0.92] completely open air)
     upper_corridor_rail = curve_stroke(
-        cubic_bezier((1.22, 4.8), (1.72, 7.8), (1.72, 11.4), (1.35, 14.3), 20),
+        cubic_bezier((1.22, 6.4), (1.72, 9.2), (1.72, 11.8), (1.35, 14.3), 20),
         width=0.92,
     )
     lower_corridor_rail = curve_stroke(
-        cubic_bezier((1.35, -14.3), (1.72, -11.0), (1.72, -7.8), (1.28, -4.7), 20),
+        cubic_bezier((1.35, -14.3), (1.72, -11.4), (1.72, -8.8), (1.28, -6.0), 20),
         width=0.92,
     )
 
     # 5 pairs of graceful S-curved pinnate milkweed veins
-    vein_1 = curve_stroke(cubic_bezier((1.60, -10.6), (3.20, -10.6), (4.40, -10.1), (5.30, -9.40), 16), width=0.72)
-    vein_2 = curve_stroke(cubic_bezier((1.55, -7.20), (3.80, -7.10), (6.00, -6.20), (7.80, -5.00), 18), width=0.72)
-    vein_3 = curve_stroke(cubic_bezier((4.80, -2.20), (6.60, -2.00), (8.10, -1.30), (9.35, -0.30), 18), width=0.72)
-    vein_4 = curve_stroke(cubic_bezier((4.10,  2.00), (6.00,  2.50), (7.50,  3.30), (8.70,  4.40), 18), width=0.72)
-    vein_5 = curve_stroke(cubic_bezier((1.55,  6.40), (3.40,  7.00), (4.90,  8.10), (6.10,  9.40), 16), width=0.72)
+    vein_1 = curve_stroke(cubic_bezier((1.60, -10.8), (3.60, -10.8), (5.00, -10.2), (6.00, -9.40), 16), width=0.72)
+    vein_2 = curve_stroke(cubic_bezier((4.60, -6.50), (6.20, -6.20), (7.50, -5.60), (8.40, -4.80), 18), width=0.72)
+    vein_3 = curve_stroke(cubic_bezier((6.30, -2.00), (7.80, -1.80), (9.00, -1.20), (10.05, -0.30), 18), width=0.72)
+    vein_4 = curve_stroke(cubic_bezier((5.40,  2.20), (7.00,  2.70), (8.30,  3.50), (9.40,  4.50), 18), width=0.72)
+    vein_5 = curve_stroke(cubic_bezier((2.80,  6.80), (4.60,  7.40), (5.90,  8.30), (6.90,  9.40), 16), width=0.72)
 
     # Curling Art Nouveau milkweed-floss tendrils & side curls anchoring leaf into inner rim (R=15.0)
-    tie_upper = curve_stroke(cubic_bezier((6.10, 9.40), (8.60, 10.2), (10.8, 9.10), (12.8, 9.80), 18), width=0.88)
+    tie_upper = curve_stroke(cubic_bezier((6.90, 9.40), (9.00, 10.1), (10.9, 9.15), (12.8, 9.80), 18), width=0.88)
     floss_up_curl = curve_stroke(cubic_bezier((8.80, 9.70), (10.2, 11.4), (11.5, 11.8), (11.2, 10.6), 14), width=0.74)
-    tie_lower = curve_stroke(cubic_bezier((7.80, -5.00), (10.0, -6.50), (11.8, -6.20), (13.6, -7.80), 18), width=0.88)
+    tie_lower = curve_stroke(cubic_bezier((8.40, -4.80), (10.3, -6.40), (11.9, -6.20), (13.6, -7.80), 18), width=0.88)
     floss_lo_curl = curve_stroke(cubic_bezier((10.1, -6.20), (10.5, -8.30), (12.0, -9.00), (12.4, -7.80), 14), width=0.74)
 
     leaf_frame = remove_micro_holes(
@@ -484,8 +520,8 @@ def build_piece_1():
     poly_16 = unary_union([rim, egg_16])
     poly_20 = unary_union([hub_top, hub_bot, egg_20])
 
-    corridor_top = Polygon([(-0.92, 6.08), (0.92, 6.08), (0.92, 14.0), (-0.92, 14.0)])
-    corridor_bot = Polygon([(-0.92, -14.0), (0.92, -14.0), (0.92, -5.45), (-0.92, -5.45)])
+    corridor_top = Polygon([(-0.92, 7.80), (0.92, 7.80), (0.92, 14.0), (-0.92, 14.0)])
+    corridor_bot = Polygon([(-0.92, -14.0), (0.92, -14.0), (0.92, -6.95), (-0.92, -6.95)])
     corridor_clear = unary_union([corridor_top, corridor_bot])
     poly_06 = poly_06.difference(corridor_clear)
     poly_12 = poly_12.difference(corridor_clear)
@@ -519,8 +555,8 @@ def build_piece_1():
 
     open_mouth_flares = [
         (-14.0 * XY_SCALE, -1.0),
-        (-5.45 * XY_SCALE, +1.0),
-        (5.75 * XY_SCALE, -1.0),
+        (-6.95 * XY_SCALE, +1.0),
+        (7.45 * XY_SCALE, -1.0),
         (14.0 * XY_SCALE, +1.0),
     ]
     solid = subtract_axis_bores(solid, open_mouth_flares)
@@ -533,7 +569,7 @@ def build_piece_1():
     }
     bore_intervals = [
         (-P1_R_OUT, -14.0 * XY_SCALE),
-        (-5.45 * XY_SCALE, 5.75 * XY_SCALE),
+        (-6.95 * XY_SCALE, 7.45 * XY_SCALE),
         (14.0 * XY_SCALE, P1_R_OUT),
     ]
     pivot_tips = [
@@ -548,45 +584,45 @@ def build_piece_1():
 # ==============================================================================
 def build_chrysalis_motif():
     """Build one hanging Art Nouveau Monarch chrysalis aligned along +Y (R=22.4 to 36.6 mm)."""
-    # Delicate silk cremaster button & curved stem from outer rim (36.8) down to pupa top (34.5)
-    stem = curve_stroke(cubic_bezier((0.0, 36.8), (0.35, 35.8), (-0.25, 35.1), (0.0, 34.3), 12), width=0.96)
-    stem = unary_union([mirror_x(stem), Point(0.0, 34.55).buffer(0.64, quad_segs=10)])
+    # Delicate silk cremaster button & curved stem from outer rim (36.8) down to pupa top (34.55)
+    stem = curve_stroke(cubic_bezier((0.0, 36.8), (0.35, 35.9), (-0.25, 35.2), (0.0, 34.55), 12), width=0.96)
+    stem = unary_union([mirror_x(stem), Point(0.0, 34.80).buffer(0.66, quad_segs=10)])
 
-    # Faceted teardrop pupa silhouette (R=24.4 to R=34.7, max half_w=3.42 at crown R=31.6)
+    # Fuller faceted teardrop pupa silhouette (R=24.0 to R=34.95, max half_w=3.95 at crown R=31.9)
     half_shell = (
-        [(0.0, 24.4)]
-        + cubic_bezier((0.0, 24.4), (1.45, 24.5), (2.15, 26.2), (2.75, 29.0), 14)
-        + cubic_bezier((2.75, 29.0), (3.22, 30.8), (3.42, 31.8), (2.98, 32.9), 12)
-        + cubic_bezier((2.98, 32.9), (2.25, 34.1), (1.00, 34.7), (0.0, 34.7), 10)
+        [(0.0, 24.0)]
+        + cubic_bezier((0.0, 24.0), (1.70, 24.1), (2.52, 26.0), (3.22, 29.0), 14)
+        + cubic_bezier((3.22, 29.0), (3.76, 30.8), (3.95, 31.9), (3.44, 33.1), 12)
+        + cubic_bezier((3.44, 33.1), (2.58, 34.4), (1.12, 34.95), (0.0, 34.95), 10)
     )
     shell_full = mirror_x(Polygon(half_shell))
     shell_border = shell_full.difference(shell_full.buffer(-0.84))
 
-    # Gossamer crown band, developing-wing veins & wing-fold tracery inside translucent pupa (1.20 mm)
-    crown_band = curve_stroke([(-3.15, 31.85), (0.0, 31.42), (3.15, 31.85)], width=0.84).intersection(shell_full)
-    mid_vein = curve_stroke([(0.0, 24.6), (0.0, 31.6)], width=0.72).intersection(shell_full)
+    # Gossamer crown band, developing-wing veins & wing-fold tracery inside translucent pupa (0.90 mm)
+    crown_band = curve_stroke([(-3.65, 31.95), (0.0, 31.48), (3.65, 31.95)], width=0.84).intersection(shell_full)
+    mid_vein = curve_stroke([(0.0, 24.2), (0.0, 31.7)], width=0.72).intersection(shell_full)
     wing_fold = mirror_x(
-        curve_stroke(cubic_bezier((0.0, 26.2), (1.40, 27.8), (2.30, 29.7), (2.72, 31.65), 14), width=0.68)
+        curve_stroke(cubic_bezier((0.0, 25.9), (1.62, 27.6), (2.68, 29.7), (3.15, 31.75), 14), width=0.68)
     ).intersection(shell_full)
     wing_vein_a = mirror_x(
-        curve_stroke(cubic_bezier((0.55, 25.6), (1.35, 27.3), (1.85, 29.3), (1.95, 31.45), 14), width=0.64)
+        curve_stroke(cubic_bezier((0.64, 25.3), (1.56, 27.1), (2.15, 29.3), (2.26, 31.55), 14), width=0.64)
     ).intersection(shell_full)
     wing_vein_b = mirror_x(
-        curve_stroke(cubic_bezier((1.55, 28.0), (2.25, 29.0), (2.82, 30.2), (2.95, 31.35), 12), width=0.64)
+        curve_stroke(cubic_bezier((1.80, 27.9), (2.60, 29.0), (3.26, 30.3), (3.40, 31.45), 12), width=0.64)
     ).intersection(shell_full)
 
-    # Iconic golden-dot crown ridge (5 beads) + 2 paired lower wing-sheath jewel dots (1.60 mm relief)
+    # Iconic golden-dot crown ridge (5 beads) + 2 paired lower wing-sheath jewel dots (1.20 mm relief)
     dots = [
-        Point(0.0, 31.42).buffer(0.54, quad_segs=10),
-        Point(1.18, 31.52).buffer(0.50, quad_segs=10),
-        Point(2.28, 31.76).buffer(0.46, quad_segs=10),
-        Point(1.05, 27.15).buffer(0.42, quad_segs=10),
+        Point(0.0, 31.48).buffer(0.60, quad_segs=10),
+        Point(1.36, 31.60).buffer(0.55, quad_segs=10),
+        Point(2.64, 31.86).buffer(0.50, quad_segs=10),
+        Point(1.24, 27.05).buffer(0.46, quad_segs=10),
     ]
     crown_dots = mirror_x(unary_union(dots))
 
     # Forked Art Nouveau cradle tendrils anchoring smoothly to inner rim (R=22.4)
-    cradle_main = curve_stroke(cubic_bezier((1.05, 24.8), (1.20, 23.6), (2.20, 22.9), (2.60, 21.8), 14), width=0.84)
-    cradle_curl = curve_stroke(cubic_bezier((1.55, 23.4), (2.30, 23.9), (2.85, 23.5), (2.65, 22.8), 12), width=0.70)
+    cradle_main = curve_stroke(cubic_bezier((1.18, 24.4), (1.35, 23.4), (2.30, 22.8), (2.65, 21.8), 14), width=0.84)
+    cradle_curl = curve_stroke(cubic_bezier((1.65, 23.2), (2.40, 23.7), (2.95, 23.3), (2.75, 22.6), 12), width=0.70)
     cradle = mirror_x(unary_union([cradle_main, cradle_curl]))
 
     p06 = shell_full
@@ -870,11 +906,11 @@ def build_piece_2():
     inner_rim = annulus(BASE_P2_R_IN, BASE_P2_R_IN_WALL)
     outer_rim = annulus(BASE_P2_R_OUT_WALL, BASE_P2_R_OUT)
 
-    hub_out_top = rounded_bar_y(35.6, 38.7, BASE_HUB_HALF_W, end_r=0.45).intersection(
+    hub_out_top = tapered_hub_y(38.7, BASE_P2_R_OUT_WALL, 35.6, BASE_HUB_HALF_W, 1.22).intersection(
         Point(0.0, 0.0).buffer(BASE_P2_R_OUT, quad_segs=96)
     )
     hub_out_bot = affinity.scale(hub_out_top, yfact=-1.0, origin=(0.0, 0.0))
-    hub_in_top = rounded_bar_y(20.3, 23.4, BASE_HUB_HALF_W, end_r=0.45).difference(
+    hub_in_top = tapered_hub_y(20.3, BASE_P2_R_IN_WALL, 23.4, BASE_HUB_HALF_W, 1.22).difference(
         Point(0.0, 0.0).buffer(BASE_P2_R_IN, quad_segs=96)
     )
     hub_in_bot = affinity.scale(hub_in_top, yfact=-1.0, origin=(0.0, 0.0))
@@ -1018,44 +1054,44 @@ def build_single_monarch_butterfly():
     wings_12 = mirror_x(wing_half_12)
     wings_06 = mirror_x(wing_half_06) if not wing_half_06.is_empty else Polygon()
 
-    # --- Sculpted Hourglass Insect Body (2.00 mm core + 1.60 mm contoured bevel) ---
-    # Slender tapered abdomen -> oval thorax -> slender neck -> rounded Monarch head (v=60.80)
+    # --- Sculpted Sleek Hourglass Insect Body (1.65 mm bore core + 1.20 mm contoured bevel) ---
+    # Mates full HUB_HALF_W at inner rim -> slender tapered abdomen -> oval thorax -> slender neck -> rounded head (v=60.80)
     ab_pts = (
-        [(0.0, 42.0), (1.74, 42.0), (1.74, 43.1)]
-        + cubic_bezier((1.74, 43.1), (1.54, 44.8), (1.44, 48.2), (1.46, 51.8), 14)
-        + cubic_bezier((1.46, 51.8), (2.06, 53.6), (2.10, 57.2), (1.46, 58.9), 14)
-        + cubic_bezier((1.46, 58.9), (1.64, 59.65), (1.46, 60.45), (1.02, 60.80), 10)
+        [(0.0, 42.0), (1.74, 42.0), (1.74, 43.0)]
+        + cubic_bezier((1.74, 43.0), (1.36, 44.6), (1.18, 48.0), (1.22, 51.8), 14)
+        + cubic_bezier((1.22, 51.8), (1.82, 53.6), (1.84, 57.1), (1.26, 58.9), 14)
+        + cubic_bezier((1.26, 58.9), (1.46, 59.65), (1.34, 60.45), (1.02, 60.80), 10)
         + [(0.0, 60.80)]
     )
     body_20 = mirror_x(Polygon(ab_pts))
 
     ab_segs = [
-        Point(1.56, vy).buffer(0.30, quad_segs=10)
+        Point(1.30, vy).buffer(0.28, quad_segs=10)
         for vy in (45.6, 47.6, 49.6)
     ]
     thorax_ab_16 = mirror_x(
         unary_union([
             Polygon(
                 [(0.0, 51.8)]
-                + cubic_bezier((0.0, 51.8), (2.36, 52.8), (2.44, 56.4), (1.72, 58.9), 14)
+                + cubic_bezier((0.0, 51.8), (2.06, 52.8), (2.12, 56.4), (1.50, 58.9), 14)
                 + [(0.0, 58.9)]
             ),
             Polygon(
                 [(0.0, 44.0)]
-                + cubic_bezier((0.0, 44.0), (1.72, 45.6), (1.72, 49.4), (1.58, 51.8), 12)
+                + cubic_bezier((0.0, 44.0), (1.44, 45.6), (1.42, 49.4), (1.34, 51.8), 12)
                 + [(0.0, 51.8)]
             ),
         ] + ab_segs)
     )
 
     # Graceful open club-tipped Monarch antennae sweeping upward & outward (pure open air between)
-    ant_pts = cubic_bezier((1.02, 60.05), (2.00, 61.75), (3.15, 63.40), (4.15, 64.45), 22)
+    ant_pts = cubic_bezier((0.96, 60.05), (1.96, 61.75), (3.12, 63.40), (4.12, 64.45), 22)
     ant_shaft = tapered_stroke(ant_pts, w_start=1.06, w_end=0.88)
-    ant_club = Point(4.22, 64.52).buffer(0.64, quad_segs=14)
+    ant_club = Point(4.19, 64.52).buffer(0.64, quad_segs=14)
     antennae_12 = mirror_x(unary_union([ant_shaft, ant_club]))
     head_ant_all = unary_union([wings_12, antennae_12, thorax_ab_16, body_20]).buffer(0)
-    outer_cheek_zone = Point(2.1, 59.8).buffer(1.9).difference(
-        Polygon([(-5.0, 58.0), (1.05, 58.0), (1.05, 68.0), (-5.0, 68.0)])
+    outer_cheek_zone = Point(2.0, 59.8).buffer(1.9).difference(
+        Polygon([(-5.0, 58.0), (1.00, 58.0), (1.00, 68.0), (-5.0, 68.0)])
     )
     ant_cheek_fillet = mirror_x(fillet_in_zone(head_ant_all, outer_cheek_zone, r=0.72))
 
@@ -1069,8 +1105,8 @@ def build_single_monarch_butterfly():
 def build_inter_butterfly_dendrite():
     """
     Build one Art Nouveau botanical frost-scroll dendrite aligned along +Y (at 0°, 60°, ...).
-    Locks adjacent gossamer-wing butterflies together with S-curved tendrils and delicate
-    double-layered frost lotus buds & fern barbs!
+    Locks adjacent gossamer-wing butterflies together with S-curved tendrils, delicate
+    double-layered frost lotus buds, fern barbs, and 1.20 mm lotus/calyx jewels!
     """
     # Tapered central frost stem (R=43.6 to R=64.4) with a subtle concave botanical root flare at the rim
     spear = tapered_stroke([(0.0, 43.6), (0.0, 56.5), (0.0, 64.4)], w_start=1.68, w_end=0.94)
@@ -1128,7 +1164,17 @@ def build_inter_butterfly_dendrite():
     )
     branch_fillet = fillet_in_zone(dendrite, Point(0.0, 47.4).buffer(2.3), r=0.80)
     dendrite = unary_union([dendrite, branch_fillet]).buffer(0)
-    return dendrite
+
+    # Raised 1.20 mm lotus-bud teardrop jewel & calyx bead echoing chrysalis gold dots
+    bud_jewel = mirror_x(
+        Polygon(
+            [(0.0, 61.0)]
+            + cubic_bezier((0.0, 61.0), (0.66, 61.4), (0.64, 62.4), (0.0, 63.2), 12)
+        )
+    )
+    calyx_jewel = Point(0.0, 55.2).buffer(0.56, quad_segs=14)
+    dend_16 = unary_union([bud_jewel, calyx_jewel]).buffer(0)
+    return {"1.2": dendrite, "1.6": dend_16}
 
 
 def build_piece_3():
@@ -1153,7 +1199,8 @@ def build_piece_3():
 
     for ang in (0.0, 60.0, 120.0, 180.0, 240.0, 300.0):
         delta = ang - 90.0
-        p12_list.append(rotate_deg(dend, delta))
+        p12_list.append(rotate_deg(dend["1.2"], delta))
+        p16_list.append(rotate_deg(dend["1.6"], delta))
 
     poly_06 = clean_poly(unary_union(p06_list)) if p06_list else Polygon()
     poly_12 = clean_poly(unary_union(p12_list))
@@ -1465,8 +1512,8 @@ def render_suncatcher_preview(t1, t2, t3):
         (-(P3_R_IN - POINT_PROTRUSION), -(P2_R_OUT + POINT_PROTRUSION)),
         (-35.6 * XY_SCALE, -23.4 * XY_SCALE),
         (-(P2_R_IN - POINT_PROTRUSION), -(P1_R_OUT + POINT_PROTRUSION)),
-        (-14.0 * XY_SCALE, -5.45 * XY_SCALE),
-        (6.08 * XY_SCALE, 14.0 * XY_SCALE),
+        (-14.0 * XY_SCALE, -6.95 * XY_SCALE),
+        (7.80 * XY_SCALE, 14.0 * XY_SCALE),
         (P1_R_OUT + POINT_PROTRUSION, P2_R_IN - POINT_PROTRUSION),
         (23.4 * XY_SCALE, 35.6 * XY_SCALE),
         (P2_R_OUT + POINT_PROTRUSION, P3_R_IN - POINT_PROTRUSION),
@@ -1527,7 +1574,7 @@ def render_heightmap_and_bores(t1, t2, t3):
     legend_items = [
         Patch(facecolor="#bae6fd", edgecolor="#0f172a", label=f"{H_TRANS:.2f} mm ({round(H_TRANS / LAYER_H)} layers): Translucent egg flutes, stripes & wing dots"),
         Patch(facecolor="#38bdf8", edgecolor="#0f172a", label=f"{H_MAIN:.2f} mm ({round(H_MAIN / LAYER_H)} layers): Gossamer lacy Monarch wings & botanical scrolls"),
-        Patch(facecolor="#f59e0b", edgecolor="#0f172a", label=f"{H_ACCENT:.2f} mm ({round(H_ACCENT / LAYER_H)} layers): Reinforced rings, caterpillar bold stripes & chrysalis gold dots"),
+        Patch(facecolor="#f59e0b", edgecolor="#0f172a", label=f"{H_ACCENT:.2f} mm ({round(H_ACCENT / LAYER_H)} layers): Reinforced rings, caterpillar stripes, chrysalis & lotus jewels"),
         Patch(facecolor="#1e3a8a", edgecolor="#0f172a", label=f"{H_HUB:.2f} mm ({round(H_HUB / LAYER_H)} layers): Point-to-point pivot cones, bore hubs & bodies"),
     ]
     ax.legend(handles=legend_items, loc="upper left", fontsize=7.8, frameon=True, facecolor="#ffffff", edgecolor="#cbd5e1")
