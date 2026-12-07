@@ -12,12 +12,8 @@ A 3-piece concentric flat FDM snowflake (`~197 × 196 mm`, sized natively for a 
 2. **Middle Ring (`Ø 61–114 mm`)** — Stages 2 & 3: 6 **3-tone** striped caterpillars with sweeping twin front & small rear feelers on arched nibbled milkweed leaves, plus 4 wing-veined chrysalises with raised golden beads.
 3. **Outer Snowflake (`Ø 124–197 mm`)** — Stage 4: 6 gossamer-lacy *Danaus plexippus* Monarch butterflies traced from a real butterfly wing (`traced_monarch_wing.json`), open club-tipped antennae, and frost-scroll dendrites.
 
-### Ready-to-Slice STL Files
-- [Full Build Plate (`monarch_snowflake_full_plate.stl`)](monarch_snowflake/stl/monarch_snowflake_full_plate.stl) — All 3 concentric pieces nested flat on `Z = 0` with `0.50 mm` print-in-place pivot clearances
-- [Piece 1 — Egg on Milkweed (`piece_1_center_egg_milkweed.stl`)](monarch_snowflake/stl/piece_1_center_egg_milkweed.stl)
-- [Piece 2 — Caterpillars & Chrysalises (`piece_2_middle_caterpillar_chrysalis.stl`)](monarch_snowflake/stl/piece_2_middle_caterpillar_chrysalis.stl)
-- [Piece 3 — Gossamer Monarch Snowflake (`piece_3_outer_monarch_snowflake.stl`)](monarch_snowflake/stl/piece_3_outer_monarch_snowflake.stl)
-- [Bottom Keeper Washers (`optional_stopper_beads.stl`)](monarch_snowflake/stl/optional_stopper_beads.stl)
+### Ready-to-Slice STL File
+- [Full Build Plate (`monarch_snowflake_full_plate.stl`)](monarch_snowflake/stl/monarch_snowflake_full_plate.stl) — All 3 concentric pieces nested flat on `Z = 0` with `0.50 mm` print-in-place pivot clearances. To reprint a single ring, right-click the model in PrusaSlicer → **Split → To objects** and delete the other two.
 
 ### Source Code & Guides
 - **Wing Tracer**: [monarch_snowflake/trace_monarch_wing.py](monarch_snowflake/trace_monarch_wing.py) (uses [monarch_snowflake/assets/monarch_wing_reference.jpg](monarch_snowflake/assets/monarch_wing_reference.jpg) → [monarch_snowflake/traced_monarch_wing.json](monarch_snowflake/traced_monarch_wing.json))

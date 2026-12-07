@@ -16,17 +16,13 @@ Key Round-2 Upgrades:
   - Piece 1 features a sculpted vertically-fluted Monarch egg nestled in a lush S-veined milkweed leaf.
 
 Outputs:
-  - stl/piece_1_center_egg_milkweed.stl
-  - stl/piece_2_middle_caterpillar_chrysalis.stl
-  - stl/piece_3_outer_monarch_snowflake.stl
-  - stl/optional_stopper_beads.stl
   - stl/monarch_snowflake_full_plate.stl
-  - snowflake_preview_data.json
   - renders/preview_suncatcher.png
   - renders/preview_heightmap_and_bores.png
   - renders/preview_macro_details.png
 """
 
+import io
 import json
 import math
 from pathlib import Path
@@ -38,6 +34,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import PathPatch, Circle, Patch
 from matplotlib.path import Path as MplPath
 import numpy as np
+from PIL import Image
 import shapely
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.geometry.polygon import orient
@@ -1282,21 +1279,6 @@ def build_piece_3():
 
 
 # ==============================================================================
-# OPTIONAL PRINTABLE MICRO THRUST-WASHER BEADS
-# ==============================================================================
-def build_stopper_beads():
-    """Build 6 tiny flat-printed PLA thrust-washer beads (OD=3.2 mm, ID=0.95 mm, H=0.90 mm)."""
-    beads = []
-    for i in range(6):
-        cx = (i - 2.5) * 6.0
-        outer = Point(cx, 0.0).buffer(1.60, quad_segs=24)
-        inner = Point(cx, 0.0).buffer(0.475, quad_segs=18)
-        beads.append(outer.difference(inner))
-    cs = shapely_to_cross_section(unary_union(beads))
-    return m3d.Manifold.extrude(cs, H_MAIN)
-
-
-# ==============================================================================
 # ENGINEERING AUDIT SUITE
 # ==============================================================================
 def audit_piece(name, solid, mesh, tiers, bore_intervals, pivot_tips=()):
@@ -1482,6 +1464,20 @@ def draw_piece_tiers(ax, tiers, palette, shift_xy=(0.0, 0.0), edge_lw=0.25, edge
             ax.add_patch(patch)
 
 
+def save_optimized_png(fig, out_path, dpi, facecolor):
+    """Save a Matplotlib figure as an optimized 8-bit 256-color indexed PNG (exact flat fills, ~3x smaller than RGBA)."""
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight", facecolor=facecolor)
+    buf.seek(0)
+    with Image.open(buf) as im:
+        pal = im.convert("RGB").quantize(
+            colors=256,
+            method=Image.Quantize.MEDIANCUT,
+            dither=Image.Dither.NONE,
+        )
+        pal.save(out_path, format="PNG", optimize=True, compress_level=9)
+
+
 def render_suncatcher_preview(t1, t2, t3):
     fig, ax = plt.subplots(figsize=(10, 10), dpi=240)
     fig.patch.set_facecolor("#0f1e36")
@@ -1538,7 +1534,7 @@ def render_suncatcher_preview(t1, t2, t3):
         color="#9dbce0", fontsize=7.0, ha="center",
     )
     out = RENDER_DIR / "preview_suncatcher.png"
-    fig.savefig(out, dpi=240, bbox_inches="tight", facecolor=fig.get_facecolor())
+    save_optimized_png(fig, out, dpi=240, facecolor=fig.get_facecolor())
     plt.close(fig)
 
 
@@ -1587,7 +1583,7 @@ def render_heightmap_and_bores(t1, t2, t3):
     ax.set_ylabel("Y (mm) — Vertical Hanging / Fishing-Line Axis", fontsize=9, color="#334155")
     ax.set_title("Engineering Heightmap & Point-to-Point Pivot Cones (0.50 mm Print Gap)", fontsize=12, fontweight="bold", color="#0f172a")
     out = RENDER_DIR / "preview_heightmap_and_bores.png"
-    fig.savefig(out, dpi=240, bbox_inches="tight", facecolor=fig.get_facecolor())
+    save_optimized_png(fig, out, dpi=240, facecolor=fig.get_facecolor())
     plt.close(fig)
 
 
@@ -1694,7 +1690,7 @@ def render_macro_details(t1, t2, t3, m1, m2, tm1, tm2):
     fig.suptitle("Point-to-Point Monarch Snowflake — Macro Geometry & Joint Cross-Sections", fontsize=13, fontweight="bold", y=0.98)
     fig.tight_layout(rect=[0, 0, 1, 0.96])
     out = RENDER_DIR / "preview_macro_details.png"
-    fig.savefig(out, dpi=220, bbox_inches="tight", facecolor="#ffffff")
+    save_optimized_png(fig, out, dpi=220, facecolor="#ffffff")
     plt.close(fig)
 
 
@@ -1722,25 +1718,12 @@ def main():
 
     audit_pivot_joints_and_clearances(m1, m2, m3, tm1, tm2, tm3)
 
-    print("\nBuilding Optional Bottom Keeper Bead...")
-    m_beads = build_stopper_beads()
-    tm_beads = manifold_to_trimesh(m_beads)
-    assert tm_beads.is_watertight and tm_beads.is_volume
-    assert len(tm_beads.split(only_watertight=False)) == 6
-    assert abs(tm_beads.bounds[0][2]) < 1e-4 and abs(tm_beads.bounds[1][2] - H_MAIN) < 1e-3
-    print(f"  Keeper beads: watertight={tm_beads.is_watertight}, count=6, Z=[{tm_beads.bounds[0][2]:.2f}, {tm_beads.bounds[1][2]:.2f}]")
-
-    tm1.export(STL_DIR / "piece_1_center_egg_milkweed.stl")
-    tm2.export(STL_DIR / "piece_2_middle_caterpillar_chrysalis.stl")
-    tm3.export(STL_DIR / "piece_3_outer_monarch_snowflake.stl")
-    tm_beads.export(STL_DIR / "optional_stopper_beads.stl")
-
     full_plate = trimesh.util.concatenate([tm1, tm2, tm3])
     assert full_plate.is_watertight
     plate_comps = full_plate.split(only_watertight=False)
     assert len(plate_comps) == 3, f"Full plate expected 3 components, got {len(plate_comps)}"
     full_plate.export(STL_DIR / "monarch_snowflake_full_plate.stl")
-    print(f"\nExported 5 watertight STLs to {STL_DIR}/ (full plate components: {len(plate_comps)})")
+    print(f"\nExported watertight full-plate STL to {STL_DIR / 'monarch_snowflake_full_plate.stl'} (components: {len(plate_comps)})")
 
     print("Rendering flat verification PNGs...")
     render_suncatcher_preview(t1, t2, t3)
