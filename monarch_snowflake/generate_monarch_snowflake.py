@@ -193,6 +193,18 @@ def remove_micro_holes(geom, min_hole_area=0.9):
     return unary_union(fixed).buffer(0)
 
 
+def fillet_in_zone(geom, zone, r):
+    """Return localized tangent circular fillet polygons of radius r filling concave corners of geom inside zone."""
+    if r <= 0 or geom is None or geom.is_empty or zone is None or zone.is_empty:
+        return Polygon()
+    pad = zone.buffer(2.4 * r)
+    local = geom.intersection(pad)
+    if local.is_empty:
+        return Polygon()
+    closed = local.buffer(r, quad_segs=16).buffer(-r, quad_segs=16)
+    return clean_poly(closed.difference(geom).intersection(zone), min_area=0.005)
+
+
 def shapely_to_cross_section(geom):
     """Convert a Shapely Polygon/MultiPolygon into an oriented manifold3d CrossSection."""
     g = clean_poly(geom)
@@ -464,6 +476,11 @@ def build_piece_1():
 
     poly_06 = egg_full
     poly_12 = unary_union([rim, leaf_frame, egg_12])
+    tie_zones = unary_union([
+        Point(x, y).buffer(1.4)
+        for x, y in [(11.8, 9.4), (-11.8, 9.4), (13.0, -7.4), (-13.0, -7.4)]
+    ])
+    poly_12 = unary_union([poly_12, fillet_in_zone(poly_12, tie_zones, r=0.50)])
     poly_16 = unary_union([rim, egg_16])
     poly_20 = unary_union([hub_top, hub_bot, egg_20])
 
@@ -479,9 +496,25 @@ def build_piece_1():
     poly_16 = scale_xy(poly_16)
     poly_20 = scale_xy(poly_20)
 
-    solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
     cone_top = make_point_cone(P1_R_OUT, +1.0)
     cone_bot = make_point_cone(-P1_R_OUT, -1.0)
+    # Project point-to-point cone silhouettes onto top tier for fillets & 2D flat renders
+    vis_pivots = unary_union([
+        cross_section_to_shapely(cone_top.project()),
+        cross_section_to_shapely(cone_bot.project()),
+    ])
+    rim_s = scale_xy(rim)
+    cone_root_zones = unary_union([
+        Point(sx * HUB_HALF_W, sy * P1_R_OUT).buffer(2.6)
+        for sx in (-1.0, 1.0)
+        for sy in (-1.0, 1.0)
+    ])
+    poly_16 = unary_union([
+        poly_16,
+        fillet_in_zone(unary_union([rim_s, vis_pivots]).buffer(0), cone_root_zones, r=1.50),
+    ])
+
+    solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
     solid = m3d.Manifold.batch_boolean([solid, cone_top, cone_bot], m3d.OpType.Add)
 
     open_mouth_flares = [
@@ -492,11 +525,6 @@ def build_piece_1():
     ]
     solid = subtract_axis_bores(solid, open_mouth_flares)
 
-    # Project point-to-point cone silhouettes onto top tier for accurate 2D flat renders
-    vis_pivots = unary_union([
-        cross_section_to_shapely(cone_top.project()),
-        cross_section_to_shapely(cone_bot.project()),
-    ])
     tiers = {
         "0.6": poly_06,
         "1.2": poly_12,
@@ -802,6 +830,13 @@ def build_caterpillar_motif_right(center_angle_deg):
         width=0.72,
     )
 
+    feeler_crotch_zone = Point(polar_to_xy(13.0, 29.0)).buffer(2.0)
+    feeler_fillet = fillet_in_zone(
+        unary_union([body_poly, f_feeler1, f_feeler2]).buffer(0),
+        feeler_crotch_zone,
+        r=0.45,
+    )
+
     p06 = body_poly
     p12 = remove_micro_holes(
         unary_union(
@@ -810,6 +845,7 @@ def build_caterpillar_motif_right(center_angle_deg):
                 stripes_12,
                 f_feeler1,
                 f_feeler2,
+                feeler_fillet,
                 r_feeler1,
                 r_feeler2,
                 leaf_stem_arc,
@@ -868,6 +904,19 @@ def build_piece_2():
 
     poly_06 = clean_poly(unary_union(p06_list))
     poly_12 = clean_poly(unary_union(p12_list))
+    cat_vine_zones = unary_union([
+        Point(36.6 * math.cos(math.radians(a)), 36.6 * math.sin(math.radians(a))).buffer(2.0)
+        for a in (0.0, 60.0, 120.0, 180.0, 240.0, 300.0)
+    ])
+    chrys_stem_zones = unary_union([
+        Point(36.6 * math.cos(math.radians(a)), 36.6 * math.sin(math.radians(a))).buffer(2.2)
+        for a in (30.0, 150.0, 210.0, 330.0)
+    ])
+    poly_12 = clean_poly(unary_union([
+        poly_12,
+        fillet_in_zone(poly_12, cat_vine_zones, r=0.60),
+        fillet_in_zone(poly_12, chrys_stem_zones, r=0.70),
+    ]))
     poly_16 = clean_poly(unary_union(p16_list))
     poly_20 = clean_poly(unary_union(p20_list))
 
@@ -883,12 +932,30 @@ def build_piece_2():
     poly_16 = scale_xy(poly_16)
     poly_20 = scale_xy(poly_20)
 
-    solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
-
     cone_in_top = make_point_cone(P2_R_IN, -1.0)
     cone_in_bot = make_point_cone(-P2_R_IN, +1.0)
     cone_out_top = make_point_cone(P2_R_OUT, +1.0)
     cone_out_bot = make_point_cone(-P2_R_OUT, -1.0)
+    # Visual projection for fillets & 2D renders (shows all 4 opposing point-to-point cones cleanly)
+    cones_vis = unary_union([
+        cross_section_to_shapely(cone_in_top.project()),
+        cross_section_to_shapely(cone_in_bot.project()),
+        cross_section_to_shapely(cone_out_top.project()),
+        cross_section_to_shapely(cone_out_bot.project()),
+    ])
+    rims2_s = scale_xy(unary_union([inner_rim, outer_rim]))
+    cone_root_zones = unary_union([
+        Point(sx * HUB_HALF_W, sy * r_rim).buffer(2.6)
+        for sx in (-1.0, 1.0)
+        for sy in (-1.0, 1.0)
+        for r_rim in (P2_R_IN, P2_R_OUT)
+    ])
+    poly_16 = unary_union([
+        poly_16,
+        fillet_in_zone(unary_union([rims2_s, cones_vis]).buffer(0), cone_root_zones, r=1.50),
+    ])
+
+    solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
 
     solid = m3d.Manifold.batch_boolean(
         [solid, cone_in_top, cone_in_bot, cone_out_top, cone_out_bot],
@@ -903,13 +970,6 @@ def build_piece_2():
     ]
     solid = subtract_axis_bores(solid, open_mouth_flares)
 
-    # Visual projection for 2D renders (shows all 4 opposing point-to-point cones cleanly)
-    cones_vis = unary_union([
-        cross_section_to_shapely(cone_in_top.project()),
-        cross_section_to_shapely(cone_in_bot.project()),
-        cross_section_to_shapely(cone_out_top.project()),
-        cross_section_to_shapely(cone_out_bot.project()),
-    ])
     tiers = {
         "0.6": poly_06,
         "1.2": poly_12,
@@ -993,9 +1053,14 @@ def build_single_monarch_butterfly():
     ant_shaft = tapered_stroke(ant_pts, w_start=1.06, w_end=0.88)
     ant_club = Point(4.22, 64.52).buffer(0.64, quad_segs=14)
     antennae_12 = mirror_x(unary_union([ant_shaft, ant_club]))
+    head_ant_all = unary_union([wings_12, antennae_12, thorax_ab_16, body_20]).buffer(0)
+    outer_cheek_zone = Point(2.1, 59.8).buffer(1.9).difference(
+        Polygon([(-5.0, 58.0), (1.05, 58.0), (1.05, 68.0), (-5.0, 68.0)])
+    )
+    ant_cheek_fillet = mirror_x(fillet_in_zone(head_ant_all, outer_cheek_zone, r=0.72))
 
     p06 = wings_06
-    p12 = unary_union([wings_12, antennae_12])
+    p12 = unary_union([wings_12, antennae_12, ant_cheek_fillet])
     p16 = thorax_ab_16
     p20 = body_20
     return {"0.6": p06, "1.2": p12, "1.6": p16, "2.0": p20}
@@ -1061,6 +1126,8 @@ def build_inter_butterfly_dendrite():
             upper_scroll, scroll_curl,
         ])
     )
+    branch_fillet = fillet_in_zone(dendrite, Point(0.0, 47.4).buffer(2.3), r=0.80)
+    dendrite = unary_union([dendrite, branch_fillet]).buffer(0)
     return dendrite
 
 
@@ -1093,6 +1160,29 @@ def build_piece_3():
     poly_16 = clean_poly(unary_union(p16_list))
     poly_20 = clean_poly(unary_union(p20_list))
 
+    # Fillet wing-bridge welds into adjacent butterfly hindwing borders without encroaching on wing holes
+    bf_union_1 = unary_union([bf["1.2"], bf["1.6"], bf["2.0"]]).buffer(0)
+    bf_filled_1 = unary_union([
+        Polygon(p.exterior)
+        for p in (bf_union_1.geoms if hasattr(bf_union_1, "geoms") else [bf_union_1])
+    ])
+    bf_holes_1 = bf_filled_1.difference(bf_union_1)
+    bf_holes_all = unary_union([
+        rotate_deg(bf_holes_1, ang - 90.0)
+        for ang in (30.0, 90.0, 150.0, 210.0, 270.0, 330.0)
+    ]).buffer(0)
+    wb_weld_zones = unary_union([
+        rotate_deg(Point(sx * 15.4, 53.3).buffer(2.6), ang - 90.0)
+        for ang in (0.0, 60.0, 120.0, 180.0, 240.0, 300.0)
+        for sx in (-1.0, 1.0)
+    ])
+    wb_fillets = fillet_in_zone(
+        unary_union([poly_12, poly_16, poly_20]).buffer(0),
+        wb_weld_zones,
+        r=0.90,
+    ).difference(bf_holes_all)
+    poly_12 = clean_poly(unary_union([poly_12, wb_fillets]))
+
     # Keep central axis cleanly open between top & bottom Monarch antennae
     win_top = Polygon([(-0.85, 60.80), (0.85, 60.80), (0.85, 68.00), (-0.85, 68.00)])
     win_bot = Polygon([(-0.85, -68.00), (0.85, -68.00), (0.85, -60.80), (-0.85, -60.80)])
@@ -1104,19 +1194,29 @@ def build_piece_3():
     poly_16 = scale_xy(poly_16)
     poly_20 = scale_xy(poly_20)
 
-    solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
-
     cone_in_top = make_point_cone(P3_R_IN, -1.0)
     cone_in_bot = make_point_cone(-P3_R_IN, +1.0)
+    cones_vis = unary_union([
+        cross_section_to_shapely(cone_in_top.project()),
+        cross_section_to_shapely(cone_in_bot.project()),
+    ])
+    rim3_s = scale_xy(inner_rim)
+    cone_root_zones = unary_union([
+        Point(sx * HUB_HALF_W, sy * P3_R_IN).buffer(2.6)
+        for sx in (-1.0, 1.0)
+        for sy in (-1.0, 1.0)
+    ])
+    poly_16 = unary_union([
+        poly_16,
+        fillet_in_zone(unary_union([rim3_s, cones_vis]).buffer(0), cone_root_zones, r=1.50),
+    ])
+
+    solid = build_layered_manifold(poly_06, poly_12, poly_16, poly_20)
     solid = m3d.Manifold.batch_boolean([solid, cone_in_top, cone_in_bot], m3d.OpType.Add)
 
     open_mouth_flares = []
     solid = subtract_axis_bores(solid, open_mouth_flares)
 
-    cones_vis = unary_union([
-        cross_section_to_shapely(cone_in_top.project()),
-        cross_section_to_shapely(cone_in_bot.project()),
-    ])
     tiers = {
         "0.6": poly_06,
         "1.2": poly_12,
